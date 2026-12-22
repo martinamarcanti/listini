@@ -96,6 +96,7 @@
   tr.obs td { color: var(--muted); }
   tbody tr:last-child td { border-bottom: none; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge.nc { background: #e3efff; color: #1d5fbf; }
   .badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); margin-left: 6px; }
   .pager { display: flex; align-items: center; gap: 10px; justify-content: flex-end; margin-top: 12px; color: var(--muted); }
   .empty { padding: 32px; text-align: center; color: var(--muted); }
@@ -115,6 +116,12 @@
   .btn.tool { font-weight: 600; color: #fff; padding: 8px 14px; }
   .btn.tool.imp { background: #d9822b; border-color: #d9822b; }
   .btn.tool.rel { background: #1e8e5a; border-color: #1e8e5a; }
+  .btn.tool.cod { background: #4a5fc1; border-color: #4a5fc1; }
+  .codtbl { table-layout: fixed; width: 100%; } .codtbl th, .codtbl td { white-space: normal; word-break: break-word; vertical-align: top; } .nouse { display: inline-block; background: #fde8e8; color: #b42318; border: 1px solid #f1a9a3; border-radius: 999px; padding: 1px 9px; font-size: 11px; font-weight: 700; white-space: nowrap; } .codno td { background: #fff5f5; }
+  .codrow { cursor: pointer; } .codrow:hover td { background: #eef4ff; }
+.codtbl .btn { padding: 4px 8px; font-size: 12px; }
+  .codcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; margin: 8px 0 12px; } .codcard .btn { padding: 6px 10px; }
+  .codcard { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--panel); }
   .btn.trdel { background: #c0392b; border-color: #c0392b; color: #fff; display: inline-flex; align-items: center; padding: 8px 12px; }
   .btn.trdel:hover { filter: brightness(1.08); }
   .btn.grey { background: #e3e6ea; border-color: #d0d4da; color: #2b3138; font-weight: 600; }
@@ -140,9 +147,12 @@
   .two .formgrid { grid-template-columns: 1fr 1fr; }
   .f { margin: 0; display: block; } .f > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
   .box.acq .f > span, .box.ven .f > span { color: #5b6574; }
+  .formgrid > .f:not(.ck) { display: flex; flex-direction: column; justify-content: flex-end; } .formgrid > .f:not(.ck) > span { margin-top: 0; }
   .f.wide { grid-column: 1 / -1; } .f.ck { display: flex; align-items: center; gap: 8px; padding-top: 18px; }
   .f.ck > span { margin: 0; }
   .formact { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+  .warnbox { margin: 8px 0 4px; padding: 7px 10px; border-radius: 6px; background: #fff3cd; border: 1px solid #e0b84a; color: #5c4400; font-size: 13px; }
+  td .sotto { color: #b45309; font-weight: 700; cursor: help; margin-left: 4px; }
   .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
   .box.acq .hint, .box.ven .hint { color: #5b6574; }
   @media (max-width: 860px) { .formgrid, .two .formgrid { grid-template-columns: 1fr; } }
@@ -257,7 +267,8 @@
     </div>
     <div class="checks">
       <label><input type="checkbox" id="cNoPrice"> Solo articoli senza prezzo di acquisto</label>
-      <span class="tools"><button class="btn tool imp hidden" id="impBtn">Importa listino…</button><button class="btn tool rel" id="relBtn">Release ed esportazioni…</button></span>
+      <label><input type="checkbox" id="cSotto"> Solo prezzi di vendita sotto il calcolo ⚠</label>
+      <span class="tools"><button class="btn tool cod" id="codBtn">Codici…</button><button class="btn tool imp hidden" id="impBtn">Importa listino…</button><button class="btn tool rel" id="relBtn">Release ed esportazioni…</button></span>
     </div>
     <div id="fpop" class="hidden"></div>
     <div id="selBar" class="hidden"></div>
@@ -294,6 +305,7 @@ const PAGE = 100;
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur = (v) => v === null || v === undefined ? '' : Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eurA = (v) => v === null || v === undefined ? '' : Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 5 });
 const num = (v, d = 4) => v === null || v === undefined ? '' : Number(v).toLocaleString('it-IT', { maximumFractionDigits: d });
 const pct = (v) => v === null || v === undefined ? '' : (Number(v) * 100).toLocaleString('it-IT', { maximumFractionDigits: 3 }) + ' %';
 const dt = (v) => v ? new Date(v).toLocaleDateString('it-IT') : '';
@@ -370,7 +382,7 @@ const COLS = [
   { k: 'lotto_economico', label: 'Lotto economico', w: 120, num: true, filter: 'list', g: 'i' },
   { k: 'lotto_minimo_vendita', label: 'Lotto minimo', w: 110, num: true, filter: 'list', g: 'i' },
   { k: 'unita_per_confezione', label: 'Confezione', w: 110, num: true, filter: 'list', g: 'i' },
-  { k: 'prezzo_acquisto', label: 'Acquisto (€)', w: 120, num: true, filter: 'range', g: 'a' },
+  { k: 'prezzo_acquisto_eff', label: 'Acquisto (€)', w: 120, num: true, filter: 'range', g: 'a' },
   { k: 'sconto_unico', label: 'Sconto', w: 100, num: true, filter: 'range', g: 'a' },
   { k: 'prezzo_vendita', label: 'Vendita (€)', w: 120, num: true, filter: 'range', g: 'v' }
 ];
@@ -378,8 +390,9 @@ const UM = ['pz', 'mt', 'cp', 'cf', 'br'];
 const colF = {};              // filtri testo
 const colSel = {};            // filtri a elenco: colonna -> Set di valori da mostrare
 const colR = {};              // filtri intervallo: colonna -> {min,max}
+let ncMode = 'all';   // 'all' = tutti, 'si' = solo non codificati, 'no' = solo codificati
 let obsMode = 'no';   // 'no' = solo non obsoleti (predefinito), 'si' = solo obsoleti, 'all' = tutti
-function clearFilters() { obsMode = 'no'; [colF, colSel, colR].forEach(o => Object.keys(o).forEach(k => delete o[k])); serieSel.clear(); }
+function clearFilters() { obsMode = 'no'; ncMode = 'all'; [colF, colSel, colR].forEach(o => Object.keys(o).forEach(k => delete o[k])); serieSel.clear(); }
 let sort = { k: 'codice', asc: true };
 let widths = COLS.map(c => c.w);
 try { const w = JSON.parse(localStorage.getItem('listini_w5') || 'null'); if (Array.isArray(w) && w.length === COLS.length) widths = w.map((x, i) => Number(x) > 40 ? Number(x) : COLS[i].w); } catch (e) {}
@@ -395,7 +408,7 @@ function applyWidths() {
 function saveWidths() { try { localStorage.setItem('listini_w5', JSON.stringify(widths)); } catch (e) {} }
 
 function isFiltered(c) {
-  if (c.filter === 'text') return !!(colF[c.k] || '').trim() || (c.k === 'codice' && obsMode !== 'no');
+  if (c.filter === 'text') return !!(colF[c.k] || '').trim() || (c.k === 'codice' && (obsMode !== 'no' || ncMode !== 'all'));
   if (c.filter === 'list') return !!colSel[c.k];
   if (c.filter === 'serie') return serieSel.size > 0;
   if (c.filter === 'range') return !!colR[c.k];
@@ -424,14 +437,14 @@ async function openFp(i, btn) {
   const place = () => { pn.style.top = Math.min(r.bottom + 4, window.innerHeight - pn.offsetHeight - 8) + 'px'; pn.style.left = Math.max(8, Math.min(r.right - pn.offsetWidth, window.innerWidth - pn.offsetWidth - 8)) + 'px'; };
   pn.classList.remove('hidden');
   if (c.filter === 'text') {
-    pn.innerHTML = sortHtml + `<input type="search" id="fpTxt" placeholder="Contiene…" value="${esc(colF[c.k] || '')}">${c.k === 'codice' ? `<div style="margin:0 0 8px;border-top:1px solid var(--grid);padding-top:6px"><div style="color:var(--muted);font-size:12px;margin-bottom:2px">Articoli obsoleti</div>${[['all', 'Tutti gli articoli'], ['no', 'Solo non obsoleti'], ['si', 'Solo obsoleti']].map(([v, l]) => `<label style="display:flex;align-items:center;gap:7px;margin:0;padding:2px 0;font-weight:400;cursor:pointer"><input type="radio" name="fpObs" value="${v}" style="width:auto;margin:0" ${obsMode === v ? 'checked' : ''}> ${l}</label>`).join('')}</div>` : ''}<div class="btns"><button class="btn clr" type="button" data-a="clr">Cancella filtro</button><button class="btn" type="button" data-a="ok">OK</button></div>`;
+    pn.innerHTML = sortHtml + `<input type="search" id="fpTxt" placeholder="Contiene…" value="${esc(colF[c.k] || '')}">${c.k === 'codice' ? `<div style="margin:0 0 8px;border-top:1px solid var(--grid);padding-top:6px"><div style="color:var(--muted);font-size:12px;margin-bottom:2px">Articoli obsoleti</div>${[['all', 'Tutti gli articoli'], ['no', 'Solo non obsoleti'], ['si', 'Solo obsoleti']].map(([v, l]) => `<label style="display:flex;align-items:center;gap:7px;margin:0;padding:2px 0;font-weight:400;cursor:pointer"><input type="radio" name="fpObs" value="${v}" style="width:auto;margin:0" ${obsMode === v ? 'checked' : ''}> ${l}</label>`).join('')}</div><div style="margin:8px 0;border-top:1px solid var(--grid);padding-top:6px"><div style="color:var(--muted);font-size:12px;margin-bottom:2px">Codifica</div>${[['all', 'Tutti gli articoli'], ['si', 'Solo non codificati'], ['no', 'Solo codificati']].map(([v, l]) => `<label style="display:flex;align-items:center;gap:7px;margin:0;padding:2px 0;font-weight:400;cursor:pointer"><input type="radio" name="fpNc" value="${v}" style="width:auto;margin:0" ${ncMode === v ? 'checked' : ''}> ${l}</label>`).join('')}</div>` : ''}<div class="btns"><button class="btn clr" type="button" data-a="clr">Cancella filtro</button><button class="btn" type="button" data-a="ok">OK</button></div>`;
     place(); $('fpTxt').focus(); return;
   }
   if (c.filter === 'range') {
     const cur = colR[c.k] || {};
     const sc = c.k === 'sconto_unico';
     const show = (v) => v == null ? '' : (sc ? Math.round(v * 1e6) / 1e4 : v);
-    pn.innerHTML = sortHtml + `<div class="rg"><span>Da${sc ? ' (%)' : ''}</span><input type="number" step="any" id="fpMin" value="${show(cur.min)}"><span>A${sc ? ' (%)' : ''}</span><input type="number" step="any" id="fpMax" value="${show(cur.max)}"></div><div class="btns"><button class="btn clr" type="button" data-a="clr">Cancella filtro</button><button class="btn" type="button" data-a="ok">OK</button></div>`;
+    pn.innerHTML = sortHtml + `<div class="rg"><span>Da${sc ? ' (%)' : ''}</span><input type="number" step="any" id="fpMin" value="${show(cur.min)}"><span>A${sc ? ' (%)' : ''}</span><input type="number" step="any" id="fpMax" value="${show(cur.max)}"></div>${c.k === 'prezzo_acquisto_eff' || c.k === 'prezzo_vendita' ? `<label style="display:flex;align-items:center;gap:7px;margin:8px 0 4px;font-weight:400;cursor:pointer"><input type="checkbox" id="fpNn" style="width:auto;height:auto;margin:0" ${cur.nn ? 'checked' : ''}> Nascondi gli articoli senza prezzo</label>` : ''}<div class="btns"><button class="btn clr" type="button" data-a="clr">Cancella filtro</button><button class="btn" type="button" data-a="ok">OK</button></div>`;
     place(); $('fpMin').focus(); return;
   }
   pn.innerHTML = sortHtml + '<div class="lst">Caricamento…</div>';
@@ -463,11 +476,12 @@ function fpList() {
 }
 function fpApply() {
   const c = fp.c;
-  if (c.filter === 'text') { const v = $('fpTxt').value.trim(); v ? colF[c.k] = v : delete colF[c.k]; if (c.k === 'codice') obsMode = (document.querySelector('input[name=fpObs]:checked') || {}).value || 'no'; }
+  if (c.filter === 'text') { const v = $('fpTxt').value.trim(); v ? colF[c.k] = v : delete colF[c.k]; if (c.k === 'codice') { obsMode = (document.querySelector('input[name=fpObs]:checked') || {}).value || 'no'; ncMode = (document.querySelector('input[name=fpNc]:checked') || {}).value || 'all'; } }
   else if (c.filter === 'range') {
     const sc = c.k === 'sconto_unico', f = (id) => { const v = $(id).value.trim(); return v === '' || isNaN(Number(v)) ? null : (sc ? Math.round(Number(v) * 1e4) / 1e6 : Number(v)); };
     const mn = f('fpMin'), mx = f('fpMax');
-    mn == null && mx == null ? delete colR[c.k] : colR[c.k] = { min: mn, max: mx };
+    const nn = !!($('fpNn') && $('fpNn').checked);
+    mn == null && mx == null && !nn ? delete colR[c.k] : colR[c.k] = { min: mn, max: mx, nn };
   } else {
     const allSel = fp.draft.size === fp.items.length;
     if (c.filter === 'serie') { serieSel.clear(); if (!allSel) fp.draft.forEach(k => serieSel.add(Number(k))); }
@@ -477,7 +491,7 @@ function fpApply() {
 }
 function fpClear() {
   const c = fp.c;
-  delete colF[c.k]; delete colSel[c.k]; delete colR[c.k]; if (c.k === 'codice') obsMode = 'no'; if (c.filter === 'serie') serieSel.clear();
+  delete colF[c.k]; delete colSel[c.k]; delete colR[c.k]; if (c.k === 'codice') { obsMode = 'no'; ncMode = 'all'; } if (c.filter === 'serie') serieSel.clear();
   closeFp(); buildHead(); refilter();
 }
 $('fpop').addEventListener('click', (e) => {
@@ -534,7 +548,7 @@ function applyFilters(q) {
     else if (!hasNull) q = q.in(k, vals);
     else q = q.or(`${k}.in.(${vals.map(qt).join(',')}),${k}.is.null`);
   });
-  Object.keys(colR).forEach(k => { const r = colR[k]; if (r.min != null) q = q.gte(k, r.min); if (r.max != null) q = q.lte(k, r.max); });
+  Object.keys(colR).forEach(k => { const r = colR[k]; if (r.min != null) q = q.gte(k, r.min); if (r.max != null) q = q.lte(k, r.max); if (r.nn) q = q.not(k, 'is', null); });
   if (serieSel.size) {
     const ids = [...serieSel].filter(x => x > 0), none = serieSel.has(0);
     if (ids.length && none) q = q.or(`serie_ids.ov.{${ids.join(',')}},serie_ids.eq.{}`);
@@ -542,14 +556,16 @@ function applyFilters(q) {
     else q = q.eq('serie_ids', '{}');
   }
   if (obsMode === 'no') q = q.eq('obsoleto', false); else if (obsMode === 'si') q = q.eq('obsoleto', true);
+  if (ncMode === 'si') q = q.eq('non_codificato', true); else if (ncMode === 'no') q = q.eq('non_codificato', false);
   if ($('cNoPrice').checked) q = q.is('prezzo_acquisto', null);
+  if ($('cSotto').checked) q = q.eq('obsoleto', false).lt('differenza', -0.005);
   return q;
 }
 async function load() {
   const my = ++seq;
   let q = sb.from('v_articoli_lista')
     
-    .select('id,serie_ids,codice,descrizione,famiglia,fornitore,codice_articolo_fornitore,unita_misura,lotto_economico,lotto_minimo_vendita,unita_per_confezione,prezzo_acquisto,sconto_unico,prezzo_vendita,obsoleto', { count: 'exact' })
+    .select('id,serie_ids,codice,descrizione,famiglia,fornitore,codice_articolo_fornitore,unita_misura,lotto_economico,lotto_minimo_vendita,unita_per_confezione,prezzo_acquisto,prezzo_acquisto_eff,sconto_unico,prezzo_vendita,prezzo_calcolato,obsoleto,non_codificato,data_obsolescenza,data_codifica', { count: 'exact' })
     .order(sort.k, { ascending: sort.asc, nullsFirst: false });
   if (sort.k !== 'codice') q = q.order('codice');
   q = applyFilters(q);
@@ -563,8 +579,8 @@ async function load() {
   $('empty').textContent = 'Nessun articolo trovato.';
   $('empty').classList.toggle('hidden', total > 0);
   const cell = (c, r) => {
-    if (c.k === 'codice') return (isAdmin ? `<input type="checkbox" class="rc" data-id="${r.id}" ${selIds.has(r.id) ? 'checked' : ''}>` : '') + esc(r.codice) + (r.obsoleto ? '<span class="badge">obsoleto</span>' : '');
-    if (c.k === 'prezzo_acquisto' || c.k === 'prezzo_vendita') return eur(r[c.k]);
+    if (c.k === 'codice') return (isAdmin ? `<input type="checkbox" class="rc" data-id="${r.id}" ${selIds.has(r.id) ? 'checked' : ''}>` : '') + esc(r.codice) + (r.obsoleto ? '<span class="badge">obsoleto</span>' : '') + (r.non_codificato ? '<span class="badge nc">non codificato</span>' : '') + dateSotto(r);
+    if (c.k === 'prezzo_acquisto_eff') return eurA(r[c.k]); if (c.k === 'prezzo_vendita') return eur(r[c.k]) + (sottoCalc(r) ? `<span class="sotto" title="Prezzo più basso del calcolo standard (${eur(r.prezzo_calcolato)} €): scritto a mano">⚠</span>` : '');
     if (c.k === 'sconto_unico') return Number(r.sconto_unico) > 0 ? pct(r.sconto_unico) : '';
     if (['lotto_economico', 'lotto_minimo_vendita', 'unita_per_confezione'].includes(c.k)) return num(r[c.k], 3);
     if (c.k === 'serie') return (r.serie_ids || []).map(serieById).filter(Boolean).map(x => tag(x)).join('');
@@ -572,6 +588,7 @@ async function load() {
   };
   $('rows').innerHTML = (data || []).map(r => `<tr data-id="${r.id}" class="${r.obsoleto ? 'obs' : ''}${selIds.has(r.id) ? ' sel' : ''}">` +
     COLS.map(c => `<td class="${c.num ? 'num ' : ''}g-${c.g}" ${c.k === 'descrizione' ? `title="${esc(r.descrizione)}"` : c.k === 'serie' ? `title="${esc((r.serie_ids || []).map(serieById).filter(Boolean).map(x => x.nome).join(', '))}"` : ''}>${cell(c, r)}</td>`).join('') + '</tr>').join('');
+  if (window._lastPg !== page) { const tw = document.querySelector('.tablewrap'); if (tw) tw.scrollTop = 0; window._lastPg = page; }
   const from = total ? page * PAGE + 1 : 0, to = Math.min(total, (page + 1) * PAGE);
   const label = `${from}–${to} di ${total.toLocaleString('it-IT')} articoli`;
   $('count').textContent = label; $('count2').textContent = label;
@@ -582,8 +599,9 @@ async function load() {
 function refilter() { page = 0; load(); }
 $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(refilter, 300); });
 $('cNoPrice').addEventListener('change', refilter);
+$('cSotto').addEventListener('change', refilter);
 $('reset').addEventListener('click', () => {
-  $('q').value = ''; $('cNoPrice').checked = false;
+  $('q').value = ''; $('cNoPrice').checked = false; $('cSotto').checked = false;
   clearFilters(); sort = { k: 'codice', asc: true }; buildHead(); refilter();
 });
 ['prev', 'prev2'].forEach(id => $(id).addEventListener('click', () => { if (page > 0) { page--; load(); window.scrollTo(0, 0); } }));
@@ -694,22 +712,22 @@ async function buildCodificaFile(art, serieNomi, o) {
   const b2 = ws.getCell('B2'); b2.value = 'DATA: ' + dd; b2.font = { name: 'Calibri', size: 11, bold: true }; b2.alignment = { horizontal: 'center' };
   const acqNum = o.acq, ven = Number(art.prezzo_vendita);
   const lines = [
-    'CODICE:  ' + art.codice,
+    'CODICE:  ' + String(art.codice).toUpperCase(),
     'DESCRIZIONE: ' + String(art.descrizione || '').toUpperCase(),
     'DESCRIZIONE INGLESE: ' + String(o.en || '').toUpperCase(),
     'SERIE DI APPARTENENZA:  ' + serieNomi.join(', ').toUpperCase(),
     'UM: ' + UMU,
-    'CROSS REFERENCE: ' + art.codice,
+    'CROSS REFERENCE: ' + String(art.codice_articolo_fornitore || '').toUpperCase(),
     'TIPO PRODOTTO: ….',
     'GRUPPO SCONTO ARTICOLO: 76',
     'FORNITORE: ' + String(art.fornitore || '').toUpperCase(),
-    'CONFEZIONE: ' + (art.unita_per_confezione != null ? fmtN(art.unita_per_confezione) + ' ' + um + '.' : ''),
-    "PREZZO D'ACQUISTO: " + (acqNum != null ? fmtN(acqNum) + ' €/' + um : ''),
-    'PREZZO DI VENDITA: ' + (isFinite(ven) && art.prezzo_vendita != null ? fmtN(ven, 2, 2) + '€/' + um : ''),
+    'CONFEZIONE: ' + (art.unita_per_confezione != null ? fmtN(art.unita_per_confezione) + ' ' + UMU + '.' : ''),
+    "PREZZO D'ACQUISTO: " + (acqNum != null ? fmtN(acqNum) + ' €/' + UMU : ''),
+    'PREZZO DI VENDITA: ' + (isFinite(ven) && art.prezzo_vendita != null ? fmtN(ven, 2, 2) + '€/' + UMU : ''),
     'REP. LAV: ',
-    'SCORTA MINIMA: ' + (o.scorta != null ? fmtN(o.scorta) + ' ' + um : ''),
-    'LOTTO DI RIORDINO:  ' + (o.riordino != null ? fmtN(o.riordino) + ' ' + um : ''),
-    'LOTTO MINIMO FORNITORE: ' + (o.lmf != null ? fmtN(o.lmf) + ' ' + um : ''),
+    'SCORTA MINIMA: ' + (o.scorta != null ? fmtN(o.scorta) + ' ' + UMU : ''),
+    'LOTTO DI RIORDINO:  ' + (o.riordino != null ? fmtN(o.riordino) + ' ' + UMU : ''),
+    'LOTTO MINIMO FORNITORE: ' + (o.lmf != null ? fmtN(o.lmf) + ' ' + UMU : ''),
     'EVENTUALE NOTA PENNETTA: ' + String(o.nota || '').toUpperCase()
   ];
   lines.forEach((txt, i) => { const c = ws.getCell(`A${6 + i}`); c.value = txt; c.font = { name: 'Calibri', size: 13, bold: true }; c.alignment = { horizontal: 'left' }; });
@@ -727,12 +745,16 @@ async function exportCodifica(id, msgEl) {
     const [art, ss] = await Promise.all([sb.from('v_articoli').select('*').eq('id', id).single(), sb.from('articoli_sistemi').select('sistemi(nome,gruppo)').eq('articolo_id', id)]);
     if (art.error) throw art.error;
     const a = art.data, serie = (ss.data || []).map(x => x.sistemi).filter(x => x && x.gruppo === 'sottofamiglia').map(x => x.nome).sort();
-    const net = a.prezzo_acquisto == null ? null : Math.round(Number(a.prezzo_acquisto) * (1 + Number(a.variazione_prezzo || 0)) * (1 - Number(a.sconto_unico || 0)) * 1e4) / 1e4;
+    const net = a.prezzo_acquisto == null ? null : Math.round(Number(a.prezzo_acquisto) * (1 + Number(a.variazione_prezzo || 0)) * (1 - Number(a.sconto_unico || 0)) * 1e5) / 1e5;
     const o = await askCodifica({ codice: a.codice, desc: a.descrizione || '', en: a.descrizione_en || '', acq: net == null ? '' : String(net).replace('.', ','), scorta: '', riordino: a.lotto_economico != null ? String(Number(a.lotto_economico)) : '', lmf: a.lotto_economico != null ? String(Number(a.lotto_economico)) : '', nota: a.note_acquisto || '' });
     if (!o) { say(''); return; }
     say('Creo il file…');
     await buildCodificaFile(a, serie, o);
-    say('File creato: lo trovi tra i download.');
+    if (a.non_codificato) {
+      const u = await sb.from('articoli').update({ non_codificato: false }).eq('id', id);
+      say(u.error ? 'File creato: lo trovi tra i download. (Non sono riuscita a togliere il tag "non codificato".)' : 'File creato: lo trovi tra i download. Il tag "non codificato" è stato tolto.');
+      if (!u.error) { load(); if (currentId === id && !$('drawer').classList.contains('hidden') && curArt) { try { openArticle(id, true); } catch (e) {} } }
+    } else say('File creato: lo trovi tra i download.');
   } catch (e) { say('Errore: ' + (e.message || e), true); }
 }
 function showCreated(id, codice) {
@@ -802,6 +824,8 @@ function renderBulkEdit() {
     <p class="hint">Fornitori coinvolti: ${b.sup.map(([nm, c]) => `<b>${esc(nm)}</b> (${c})`).join(', ')}.<br>Spunta solo i campi da cambiare: gli altri restano come sono. Il valore scelto viene applicato a tutti gli articoli selezionati.</p>
     ${pr}
     <div class="row"><input type="checkbox" data-be-on="obsoleto"><span>Obsoleto</span><select data-be="obsoleto" disabled><option value="false">No</option><option value="true">Sì</option></select></div>
+    <div class="row"><input type="checkbox" data-be-on="richiesta"><span>Prezzo a richiesta</span><select data-be="richiesta" disabled><option value="si">Togli i prezzi e aggiungi la nota</option></select></div>
+    <div class="row"><input type="checkbox" data-be-on="non_codificato"><span>Non codificato</span><select data-be="non_codificato" disabled><option value="true">Sì</option><option value="false">No (codificato)</option></select></div>
     ${[['sadd', 'Aggiungi alle serie'], ['sdel', 'Togli dalle serie']].map(([k, l]) => `<div class="row"><input type="checkbox" data-be-on="${k}"><span>${l}</span><div class="dd"><button type="button" class="ddb" data-be="${k}" data-dd="${k}" disabled><span id="${k}Txt">Seleziona serie…</span><span>▾</span></button><div class="ddp" id="${k}Pan">${serieAll.map(x => `<label><input type="checkbox" data-${k}="${x.id}">${esc(x.nome)}</label>`).join('')}</div></div></div>`).join('')}
     <div class="sum" id="beSum">Nessuna modifica scelta.</div>
     <p class="hint">Il prezzo di vendita viene ricalcolato, ma non scende mai: se aumenti lo sconto il prezzo di vendita resta quello attuale. Gli articoli obsoleti non vengono ricalcolati.</p>
@@ -831,7 +855,7 @@ $('drawerBody').addEventListener('click', async (e) => {
   load();
 });
 function beRead() {
-  const ch = [], payload = {}; let err = '';
+  const ch = [], payload = {}; let err = '', richiesta = false;
   document.querySelectorAll('[data-be-on]').forEach(cb => {
     if (!cb.checked) return;
     const k = cb.dataset.beOn, el = document.querySelector(`[data-be="${k}"]`), v = el.value.trim();
@@ -842,6 +866,8 @@ function beRead() {
       if (!isFinite(num) || num < (k === 'variazione_prezzo' ? -100 : 0) || num > (k === 'variazione_prezzo' ? 1000 : 100)) { err = `Valore non valido in «${lab}».`; return; }
       payload[k] = Math.round(num * 1e4) / 1e6; ch.push(`${lab}: ${String(num).replace('.', ',')}%`);
     } else if (k === 'obsoleto') { payload.obsoleto = v === 'true'; ch.push(`Obsoleto: ${v === 'true' ? 'sì' : 'no'}`); }
+    else if (k === 'richiesta') { richiesta = true; ch.push('Prezzo a richiesta: tolgo prezzo di acquisto e di vendita e aggiungo la nota «Prezzo a richiesta»'); }
+    else if (k === 'non_codificato') { payload.non_codificato = v === 'true'; ch.push(`Non codificato: ${v === 'true' ? 'sì' : 'no'}`); }
   });
   const rd = (k) => { const on = document.querySelector(`[data-be-on="${k}"]`); return on && on.checked ? [...document.querySelectorAll(`[data-${k}]:checked`)].map(c => Number(c.dataset[k])) : []; };
   const serieAdd = rd('sadd'), serieDel = rd('sdel'), nm = (id) => (serieById(id) || {}).nome;
@@ -850,7 +876,7 @@ function beRead() {
   const both = serieAdd.filter(id => serieDel.includes(id));
   if (both.length) err = `La serie «${nm(both[0])}» è sia in "Aggiungi" che in "Togli".`;
   [['sadd', serieAdd], ['sdel', serieDel]].forEach(([k, a]) => { const el = document.getElementById(k + 'Txt'); if (el) el.textContent = !a.length ? 'Seleziona serie…' : a.length <= 2 ? a.map(nm).join(', ') : `${a.length} serie selezionate`; });
-  return { ch, payload, serieAdd, serieDel, err };
+  return { ch, payload, richiesta, serieAdd, serieDel, err };
 }
 function beRefresh() {
   const r = beRead(), n = bulk.ids.length;
@@ -878,6 +904,14 @@ $('drawerBody').addEventListener('click', async (e) => {
   try {
     for (let i = 0; i < ids.length; i += 200) {
       const chunk = ids.slice(i, i + 200);
+      if (r.richiesta) {
+        const NOTA = 'Prezzo a richiesta';
+        const up0 = await sb.from('articoli').update({ prezzo_acquisto: null, prezzo_vendita: null }).in('id', chunk); if (up0.error) throw up0.error;
+        const nn = await sb.from('articoli').select('id,note').in('id', chunk); if (nn.error) throw nn.error;
+        const vuote = nn.data.filter(x => !String(x.note || '').trim()).map(x => x.id);
+        if (vuote.length) { const u1 = await sb.from('articoli').update({ note: NOTA }).in('id', vuote); if (u1.error) throw u1.error; }
+        for (const x of nn.data.filter(x => String(x.note || '').trim() && !String(x.note).toLowerCase().includes(NOTA.toLowerCase()))) { const u2 = await sb.from('articoli').update({ note: String(x.note).trim() + ' - ' + NOTA }).eq('id', x.id); if (u2.error) throw u2.error; }
+      }
       if (Object.keys(r.payload).length) {
         const up = await sb.from('articoli').update(r.payload).in('id', chunk); if (up.error) throw up.error;
         if (['sconto_base', 'sconto_extra1', 'sconto_extra2', 'sconto_extra3', 'variazione_prezzo', 'ricarico_personalizzato'].some(k => k in r.payload)) {
@@ -905,6 +939,8 @@ $('drawerBody').addEventListener('click', async (e) => {
 });
 
 /* ---------- scheda articolo ---------- */
+const fmtMA = (d) => { const m = String(d || '').match(/^(\d{4})-(\d{2})/); return m ? m[2] + '/' + m[1] : ''; };
+const dateSotto = (r) => { const l = []; if (r.obsoleto && r.data_obsolescenza) l.push('obsoleto da ' + fmtMA(r.data_obsolescenza)); if (!r.non_codificato && r.data_codifica) l.push('codificato ' + fmtMA(r.data_codifica)); return l.map(x => `<div class="who" style="font-size:11px;font-weight:400">${x}</div>`).join(''); };
 function dl(pairs) {
   const rows = pairs.filter(([, v, force]) => force || (v !== '' && v !== null && v !== undefined));
   return rows.length ? '<dl>' + rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === '' || v === null || v === undefined ? '—' : esc(v)}</dd>`).join('') + '</dl>' : '<span class="who">—</span>';
@@ -970,17 +1006,20 @@ function editIdent(a) {
     ${fIn('Lunghezza barra', 'lunghezza_barra', 'num', numIn(a.lunghezza_barra))}
     ${fIn('Note', 'note', 'text', a.note, 'wide')}
     <label class="f ck"><input type="checkbox" data-k="obsoleto" data-t="bool" ${a.obsoleto ? 'checked' : ''}><span>Articolo obsoleto</span></label>
+    <label class="f ck"><input type="checkbox" data-k="non_codificato" data-t="bool" ${a.non_codificato ? 'checked' : ''}><span>Non codificato (scheda di codifica da fare)</span></label>
   </div>${actions('ident')}<div class="sec" id="compat"></div>`;
 }
 function storico(campo) {
   const r = curHist.filter(x => campo === 'acq' ? x.campo === 'prezzo_acquisto' : x.campo !== 'prezzo_acquisto');
   return `<div class="mini">Storico prezzi</div>` + (r.length ? `<table class="hist"><thead><tr><th>Data</th><th class="num">Prima</th><th class="num">Dopo</th></tr></thead><tbody>${
-    r.map(x => `<tr><td>${dt(x.data_modifica)}</td><td class="num">${eur(x.valore_precedente)}</td><td class="num">${eur(x.valore_nuovo)}</td></tr>`).join('')
+    r.map(x => { const k = campo === 'acq' ? 1 + Number((curArt && curArt.variazione_prezzo) || 0) : 1, f = (v) => v == null ? '' : (campo === 'acq' ? eurA : eur)(Math.round(Number(v) * k * 1e5) / 1e5); return `<tr><td>${dt(x.data_modifica)}</td><td class="num">${f(x.valore_precedente)}</td><td class="num">${f(x.valore_nuovo)}</td></tr>`; }).join('')
   }</tbody></table>` : '<span class="who">Nessuna variazione registrata.</span>');
 }
 function viewAcq(a) {
-  return `<div class="big">${a.prezzo_acquisto === null ? 'prezzo non presente' : eur(a.prezzo_acquisto) + ' €'}</div>${dl([
+  const hasVar = Number(a.variazione_prezzo) !== 0, eff = a.prezzo_acquisto === null ? null : Math.round(Number(a.prezzo_acquisto) * (1 + Number(a.variazione_prezzo || 0)) * 1e5) / 1e5;
+  return `<div class="big">${eff === null ? 'prezzo non presente' : eurA(eff) + ' €'}</div>${dl([
     ['Origine del prezzo', OR_LABEL[a.origine_prezzo] || ''],
+    ...(hasVar && eff !== null ? [['Prezzo di listino (senza variazione)', eurA(a.prezzo_acquisto) + ' €']] : []),
     ['Sconti a cascata', [a.sconto_base, a.sconto_extra1, a.sconto_extra2, a.sconto_extra3].filter(x => Number(x) > 0).map(pct).join(' + ')],
     ['Sconto unico', Number(a.sconto_unico) > 0 ? pct(a.sconto_unico) : ''],
     ['Variazione prezzo', Number(a.variazione_prezzo) !== 0 ? pct(a.variazione_prezzo) : ''],
@@ -988,30 +1027,37 @@ function viewAcq(a) {
 }
 function editAcq(a) {
   return `<div class="formgrid">
-    ${fIn('Prezzo di acquisto (€)', 'prezzo_acquisto', 'num', numIn(a.prezzo_acquisto))}
+    ${fIn('Prezzo di listino (€)', 'prezzo_acquisto', 'num', numIn(a.prezzo_acquisto))}
     ${fSel('Origine del prezzo', 'origine_prezzo', { list: Object.entries(OR_LABEL) }, a.origine_prezzo)}
     ${fIn('Variazione prezzo (%)', 'variazione_prezzo', 'pct0', pctIn(a.variazione_prezzo))}
     ${fIn('Sconto base (%)', 'sconto_base', 'pct0', pctIn(a.sconto_base))}
     ${fIn('Sconto extra 1 (%)', 'sconto_extra1', 'pct0', pctIn(a.sconto_extra1))}
     ${fIn('Sconto extra 2 (%)', 'sconto_extra2', 'pct0', pctIn(a.sconto_extra2))}
     ${fIn('Sconto extra 3 (%)', 'sconto_extra3', 'pct0', pctIn(a.sconto_extra3))}
-  </div><div class="hint">Se cambi il prezzo di acquisto o gli sconti, il prezzo di vendita viene ricalcolato e sale solo se il nuovo calcolo è più alto.</div>${actions('acq')}`;
+  </div><div class="hint">Se cambi il prezzo di acquisto o gli sconti, il prezzo di vendita viene ricalcolato e sale solo se il nuovo calcolo è più alto.<br><b>Attenzione:</b> se il nuovo prezzo di listino comprende già l'aumento del fornitore, metti la variazione a 0, altrimenti l'aumento viene contato due volte.</div>
+  <label style="display:flex;align-items:center;gap:7px;margin:10px 0 2px;font-weight:400;cursor:pointer"><input type="checkbox" id="chkRichiesta" style="width:auto;height:auto;margin:0"> Prezzo a richiesta <span class="hint" style="margin:0">(con Salva toglie i prezzi e aggiunge la nota)</span></label>${actions('acq')}`;
 }
 function viewVen(a) {
   const pers = a.ricarico_personalizzato !== null && a.ricarico_personalizzato !== undefined;
   const ricEff = a.coefficiente_effettivo == null ? '' : pct(Number(a.coefficiente_effettivo) - 1);
-  return `<div class="big">${a.prezzo_vendita === null ? 'prezzo non presente' : eur(a.prezzo_vendita) + ' €'}</div>${dl([
+  const avv = sottoCalc(a) ? `<div class="warnbox">⚠ Prezzo scritto a mano: è più basso di ${eur(Number(a.prezzo_calcolato) - Number(a.prezzo_vendita))} € rispetto al calcolo standard (${eur(a.prezzo_calcolato)} €). Per riallinearlo, modifica il prezzo di vendita.</div>` : '';
+  return `<div class="big">${a.prezzo_vendita === null ? 'prezzo non presente' : eur(a.prezzo_vendita) + ' €'}</div>${avv}${dl([
     ['Calcolo standard', a.prezzo_calcolato == null ? '' : eur(a.prezzo_calcolato) + ' €'], ['Ricarico effettivo', ricEff],
     ['Ricarico personalizzato', pers ? pct(a.ricarico_personalizzato) : ''],
-    ['Attrezzatura', a.attrezzatura], ['Ammortamento', a.ammortamento == null ? '' : eur(a.ammortamento) + ' €'],
+    ['Attrezzatura', a.attrezzatura], ['Costo attrezzatura', a.attrezzatura_costo == null ? '' : eur(a.attrezzatura_costo) + ' €'],
+    ['Anni di ammortamento', a.ammortamento_anni == null ? '' : num(a.ammortamento_anni, 2)], ['Quantità vendute in un anno', a.ammortamento_quantita == null ? '' : num(a.ammortamento_quantita, 2)],
+    ['Ammortamento unitario', a.ammortamento == null ? '' : eurA(a.ammortamento) + ' €'],
     ['Ricarico su ammortamento', Number(a.ricarico_ammortamento) > 0 ? pct(a.ricarico_ammortamento) : '']])}${storico('ven')}`;
 }
 function editVen(a) {
   return `<div class="formgrid">
     ${fIn('Prezzo di vendita (€)', 'prezzo_vendita', 'num', numIn(a.prezzo_vendita))}
-    ${fIn('Ricarico personalizzato (%) – vuoto = standard', 'ricarico_personalizzato', 'pct', pctIn(a.ricarico_personalizzato))}
-    ${fIn('Attrezzatura', 'attrezzatura', 'text', a.attrezzatura)}
-    ${fIn('Ammortamento (€)', 'ammortamento', 'num', numIn(a.ammortamento))}
+    ${fIn('Ricarico interno (%) - se vuoto, vale quello standard', 'ricarico_personalizzato', 'pct', pctIn(a.ricarico_personalizzato))}
+    ${fIn('Descrizione attrezzatura', 'attrezzatura', 'text', a.attrezzatura)}
+    ${fIn('Costo attrezzatura (€)', 'attrezzatura_costo', 'num', numIn(a.attrezzatura_costo))}
+    ${fIn('Anni di ammortamento', 'ammortamento_anni', 'num', numIn(a.ammortamento_anni))}
+    ${fIn('Quantità vendute in un anno', 'ammortamento_quantita', 'num', numIn(a.ammortamento_quantita))}
+    ${fIn('Ammortamento unitario (€) – calcolato se compili costo, anni e quantità', 'ammortamento', 'num', numIn(a.ammortamento))}
     ${fIn('Ricarico su ammortamento (%)', 'ricarico_ammortamento', 'pct0', pctIn(a.ricarico_ammortamento))}
   </div><div class="hint">Calcolo standard attuale: ${a.prezzo_calcolato == null ? '—' : eur(a.prezzo_calcolato) + ' €'}. Se imposti a mano il prezzo di vendita, viene salvato così com'è (anche se più basso).
   Se modifichi solo ricarico o ammortamento, il prezzo sale automaticamente solo se il nuovo calcolo è più alto.</div>${actions('ven')}`;
@@ -1027,7 +1073,7 @@ function renderModal() {
   const body = (sec) => editing === sec ? edit[sec](a) : view[sec](a);
   $('drawerBody').innerHTML = `
     <div class="mhead">
-      <div class="tt"><h2>${esc(a.codice)}${a.obsoleto ? '<span class="badge">obsoleto</span>' : ''}</h2><div class="sub">${esc(a.descrizione)}</div></div>
+      <div class="tt"><h2>${esc(a.codice)}${a.obsoleto ? '<span class="badge">obsoleto</span>' : ''}${a.non_codificato ? '<span class="badge nc">non codificato</span>' : ''}</h2>${dateSotto(a)}<div class="sub">${esc(a.descrizione)}</div></div>
       <div class="mnav"><span class="pos">${pos}</span>${isAdmin ? '<button class="btn cta" data-cod="' + a.id + '" title="Crea il file Excel per l\'ufficio acquisti">File codifica</button><button class="btn cta alt" data-dup="1" title="Crea un nuovo articolo partendo da questo">Duplica</button><button class="btn cta del" data-del="1" title="Elimina questo articolo" aria-label="Elimina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 10v6M14 10v6"/></svg></button>' : ''}
         <button class="btn" data-nav="-1" title="Articolo precedente (←)">←</button>
         <button class="btn" data-nav="1" title="Articolo successivo (→)">→</button>
@@ -1100,12 +1146,12 @@ async function openArticle(id, keepEdit = false) {
     sb.from('v_articoli').select('*').eq('id', id).single(),
     sb.from('storico_prezzi').select('data_modifica,campo,valore_precedente,valore_nuovo').eq('articolo_id', id).order('data_modifica', { ascending: false }).limit(100),
     sb.from('articoli_sistemi').select('sistema_id, sistemi(id,nome,gruppo)').eq('articolo_id', id),
-    sb.from('articoli').select('immagine').eq('id', id).single()
+    sb.from('articoli').select('immagine,data_obsolescenza,data_codifica').eq('id', id).single()
   ]);
   if (Number(id) !== currentId) return;
   curImg = img.data?.immagine || null;
   if (art.error) { $('drawerBody').innerHTML = '<p class="err" style="padding:20px">Errore: ' + esc(art.error.message) + '</p>'; return; }
-  curArt = art.data; curHist = hist.data || [];
+  curArt = { ...art.data, data_obsolescenza: img.data?.data_obsolescenza || null, data_codifica: img.data?.data_codifica || null }; curHist = hist.data || [];
   currentSist = (sist.data || []).map(x => x.sistemi).filter(Boolean);
   renderModal();
 }
@@ -1142,6 +1188,7 @@ async function saveSection(sec) {
     if (!same) payload[k] = v;
   });
   if (bad) return err(bad);
+  if (sec === 'ven') { const g = (k) => k in payload ? payload[k] : a[k], cal = ammCalc(g('attrezzatura_costo'), g('ammortamento_anni'), g('ammortamento_quantita')); if (cal !== null && Number(g('ammortamento')) !== cal) payload.ammortamento = cal; }
   if (sec === 'ident' && 'descrizione' in payload && !payload.descrizione) return err('La descrizione non può essere vuota.');
   if (!Object.keys(payload).length) { editing = null; renderModal(); return; }
   let kidsFix = false;
@@ -1162,6 +1209,12 @@ async function saveSection(sec) {
     if (kidsFix) list.push(`Aggiorno anche il codice padre di ${kids} ${kids === 1 ? 'articolo collegato (finitura)' : 'articoli collegati (finiture)'}.`);
     if (!(await ask({ title: 'Cambiare il codice?', text: `Il codice passa da ${a.codice} a ${nc}.`, list, ok: 'Cambia codice' }))) return;
   }
+  if (sec === 'acq' && 'prezzo_acquisto' in payload && payload.prezzo_acquisto !== null && a.prezzo_acquisto != null && !('variazione_prezzo' in payload) && Number(a.variazione_prezzo || 0) !== 0) {
+    if (!(await ask({ title: 'Variazione ancora attiva', text: `Il prezzo di listino passa da ${eurA(a.prezzo_acquisto)} € a ${eurA(payload.prezzo_acquisto)} €, ma la variazione del ${pct(a.variazione_prezzo)} resta attiva e viene applicata sopra il nuovo prezzo.`, list: ['Se il nuovo prezzo comprende già l\'aumento, annulla e metti la variazione a 0, altrimenti l\'aumento è contato due volte.'], ok: 'Salva lo stesso', cancel: 'Torna indietro' }))) return;
+  }
+  if (sec === 'ven' && 'prezzo_vendita' in payload && payload.prezzo_vendita !== null && a.prezzo_calcolato != null && payload.prezzo_vendita < Number(a.prezzo_calcolato) - 0.005) {
+    if (!(await ask({ title: 'Prezzo più basso del calcolo', text: `Stai impostando ${eur(payload.prezzo_vendita)} €, ma il calcolo standard è ${eur(a.prezzo_calcolato)} €.`, list: ['Il prezzo verrà salvato così com\'è e nell\'elenco comparirà il segnale ⚠.'], ok: 'Salva lo stesso', cancel: 'Torna indietro' }))) return;
+  }
   if ('prezzo_acquisto' in payload) payload.data_ultima_variazione = new Date().toISOString().slice(0, 10);
   box.querySelectorAll('.btn').forEach(b => b.disabled = true);
   const up = await sb.from('articoli').update(payload).eq('id', currentId);
@@ -1171,6 +1224,16 @@ async function saveSection(sec) {
   if (toCalc) await sb.rpc('aggiorna_prezzo_vendita', { p_articolo: currentId });
   editing = null;
   await openArticle(currentId); load();
+}
+
+async function setPrezzoRichiesta() {
+  const a = curArt, NOTA = 'Prezzo a richiesta';
+  if (!(await ask({ title: 'Prezzo a richiesta?', text: `Per ${a.codice} verranno tolti il prezzo di acquisto e quello di vendita e aggiunta la nota «${NOTA}».`, ok: 'Conferma', cancel: 'Annulla' }))) return;
+  const note = String(a.note || '').trim(), payload = { prezzo_acquisto: null, prezzo_vendita: null };
+  if (!note) payload.note = NOTA; else if (!note.toLowerCase().includes(NOTA.toLowerCase())) payload.note = note + ' - ' + NOTA;
+  const up = await sb.from('articoli').update(payload).eq('id', currentId);
+  if (up.error) { const el = $('saveErr'); if (el) el.textContent = 'Errore: ' + up.error.message; return; }
+  editing = null; await openArticle(currentId); load();
 }
 
 async function navArticle(dir) {
@@ -1231,7 +1294,7 @@ $('drawer').addEventListener('click', (e) => {
 /* ---------- nuovo articolo guidato ---------- */
 let wiz = null;
 const STEPS = ['Codice', 'Fornitore', 'Prezzo', 'Lotti e serie', 'Riepilogo'];
-async function startWizard(from) {
+async function startWizard(from, reg) {
   if (!isAdmin) return;
   await ensureLookups();
   const pr = await sb.from('parametri').select('valore').eq('chiave', 'ricarico_standard').maybeSingle();
@@ -1243,15 +1306,36 @@ async function startWizard(from) {
       materiale_base: t('materiale_base'), unita_misura: t('unita_misura') || 'pz', fornitore_id: t('fornitore_id'), codice_fornitore: t('codice_fornitore'),
       codice_articolo_fornitore: '', origine_prezzo: t('origine_prezzo') || 'listino_fornitore', prezzo_acquisto: numIn(a.prezzo_acquisto),
       variazione_prezzo: pctIn(a.variazione_prezzo), sconto_base: pctIn(a.sconto_base), sconto_extra1: pctIn(a.sconto_extra1), sconto_extra2: pctIn(a.sconto_extra2), sconto_extra3: pctIn(a.sconto_extra3),
-      ricarico_personalizzato: pctIn(a.ricarico_personalizzato), attrezzatura: t('attrezzatura'), ammortamento: numIn(a.ammortamento), ricarico_ammortamento: pctIn(a.ricarico_ammortamento),
+      ricarico_personalizzato: pctIn(a.ricarico_personalizzato), attrezzatura: t('attrezzatura'), attrezzatura_costo: numIn(a.attrezzatura_costo), ammortamento_anni: numIn(a.ammortamento_anni), ammortamento_quantita: numIn(a.ammortamento_quantita), ammortamento: numIn(a.ammortamento), ricarico_ammortamento: pctIn(a.ricarico_ammortamento),
       lotto_economico: numIn(a.lotto_economico), lotto_minimo_vendita: numIn(a.lotto_minimo_vendita), unita_per_confezione: numIn(a.unita_per_confezione), lunghezza_barra: numIn(a.lunghezza_barra), note: t('note')
     });
     currentSist.filter(x => x.gruppo === 'sottofamiglia').forEach(x => serie.add(x.id));
   }
-  wiz = { step: 0, d, serie, ric: Number(pr.data?.valore ?? 1.4), from: from ? from.codice : null, err: '' };
+  let regInfo = null;
+  if (reg) {
+    const nz = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''), fam = lookups.famiglie.find(x => nz(x.nome) === nz(reg.famiglia)), sup = reg.fornitore ? lookups.fornitori.find(x => nz(x.nome) === nz(reg.fornitore)) : null;
+    Object.assign(d, { codice: reg.codice, descrizione: reg.descrizione || '', descrizione_en: reg.descrizione_en || '', famiglia_id: fam ? fam.id : '', codice_articolo_fornitore: reg.codice_fornitore && reg.codice_fornitore !== '-' ? reg.codice_fornitore : '' });
+    if (sup) { d.fornitore_id = sup.id; d.codice_fornitore = sup.codice || ''; }
+    const sm = codSerieMatch(reg.serie), names = sm.found.concat(sm.rest), miss = sm.rest.slice();
+    sm.found.forEach(x => { if (x !== COD_SERIE_EKU) serie.add(x.id); });
+    regInfo = { fornitore: sup ? '' : (reg.fornitore || ''), serie: miss.length ? miss.join(', ') : (names.length ? '' : (reg.serie || '')), nota: reg.note || '' };
+  }
+  wiz = { step: 0, d, serie, ric: Number(pr.data?.valore ?? 1.4), from: from ? from.codice : null, reg: reg ? reg.codice : null, regInfo, err: '' };
   bulk = null; closeSerie(); $('veil').classList.remove('hidden'); $('drawer').classList.remove('hidden');
   renderWizard();
 }
+const sottoCalc = (r) => r && !r.obsoleto && r.prezzo_vendita != null && r.prezzo_calcolato != null && Number(r.prezzo_vendita) < Number(r.prezzo_calcolato) - 0.005;
+const ammCalc = (c, y, q) => { const f = (x) => { const n = Number(String(x ?? '').trim().replace(',', '.')); return String(x ?? '').trim() === '' ? NaN : n; }, C = f(c), Y = f(y), Q = f(q); return C > 0 && Y > 0 && Q > 0 ? Math.round(C / (Y * Q) * 1e4) / 1e4 : null; };
+function ammSync() {
+  const root = $('drawerBody'); if (!root) return;
+  const g = (k) => root.querySelector(`[data-k="${k}"]`), c = g('attrezzatura_costo'), y = g('ammortamento_anni'), q = g('ammortamento_quantita'), m = g('ammortamento');
+  if (!c || !y || !q || !m) return;
+  const v = ammCalc(c.value, y.value, q.value);
+  if (v !== null) { m.value = String(v).replace('.', ','); m.readOnly = true; m.title = 'Calcolato: costo ÷ (anni × quantità vendute in un anno)'; } else { m.readOnly = false; m.title = ''; }
+  if (wiz) { if (v !== null) wiz.d.ammortamento = m.value; if (wiz.step === 2) { const p = $('wizPrev'); if (p) p.innerHTML = wizPreviewHtml(); } }
+}
+const _rm0 = renderModal; renderModal = function () { _rm0(); ammSync(); };
+const _rw0 = renderWizard; renderWizard = function () { _rw0(); ammSync(); };
 const wv = (k) => wiz.d[k] === '__new__' ? '' : (wiz.d[k] ?? '');
 const wnum = (k) => { const v = String(wv(k)).trim().replace(',', '.'); return v === '' ? null : Number(v); };
 const wpct = (k) => { const n = wnum(k); return n === null ? null : Math.round(n * 1e4) / 1e6; };
@@ -1280,24 +1364,26 @@ function wizBody() {
       ${fEn(wv('descrizione_en'))}
       ${fCombo('Finitura *', 'colore', lookups.fin, wv('colore'))}${fHw(wv('tipo_hardware_id'))}${fCombo('Materiale base', 'materiale_base', lookups.mat, wv('materiale_base'))}
       ${wi('Codice padre', 'codice_padre', 'text')}
-    </div><div class="hint">Codice padre: lascia vuoto se questo articolo è il padre (si imposta da solo uguale al codice). Per una nuova finitura di un articolo esistente, scrivi qui il codice dell'articolo padre.</div>`;
+    </div>${wiz.reg ? `<div class="warnbox">Codice preso dal registro: ${esc(wiz.reg)}.${wiz.regInfo && wiz.regInfo.nota ? ' Nota del registro: «' + esc(wiz.regInfo.nota) + '» (non viene copiata nell\'articolo).' : ''}</div>` : (wiz.proposto && wv('codice') === wiz.proposto ? '<div class="hint">Codice proposto dal registro (primo libero della famiglia). Puoi cambiarlo.</div>' : '')}<div class="hint">Codice padre: lascia vuoto se questo articolo è il padre (si imposta da solo uguale al codice). Per una nuova finitura di un articolo esistente, scrivi qui il codice dell'articolo padre.</div>`;
     case 1: return `<div class="formgrid">
       ${fSup(wv('fornitore_id'))}${ws('Origine del prezzo *', 'origine_prezzo', { list: Object.entries(OR_LABEL) })}
       ${wi('Codice fornitore', 'codice_fornitore', 'text')}${wi('Codice articolo fornitore', 'codice_articolo_fornitore', 'text')}
-    </div>`;
+    </div>${wiz.regInfo && wiz.regInfo.fornitore ? `<div class="warnbox">Fornitore indicato nel registro: «${esc(wiz.regInfo.fornitore)}». Non l'ho trovato nell'elenco: sceglilo dalla tendina o crealo con «+ nuovo fornitore».</div>` : ''}`;
     case 2: return `<div class="formgrid">
       ${wi('Prezzo di acquisto (€) – listino fornitore *', 'prezzo_acquisto', 'num')}${wi('Variazione prezzo (%)', 'variazione_prezzo', 'pct0')}<span></span>
       ${wi('Sconto base (%)', 'sconto_base', 'pct0')}${wi('Sconto extra 1 (%)', 'sconto_extra1', 'pct0')}${wi('Sconto extra 2 (%)', 'sconto_extra2', 'pct0')}
       ${wi('Sconto extra 3 (%)', 'sconto_extra3', 'pct0')}
     </div><div class="prev" id="wizPrev">${wizPreviewHtml()}</div>
-    <details class="adv" ${wv('ricarico_personalizzato') || wv('ammortamento') || wv('attrezzatura') ? 'open' : ''}><summary>Opzioni di vendita (ricarico personalizzato, ammortamento)</summary><div class="formgrid">
-      ${wi('Ricarico personalizzato (%) – vuoto = standard', 'ricarico_personalizzato', 'pct')}${wi('Attrezzatura', 'attrezzatura', 'text')}<span></span>
-      ${wi('Ammortamento (€)', 'ammortamento', 'num')}${wi('Ricarico su ammortamento (%)', 'ricarico_ammortamento', 'pct0')}
+    <details class="adv" ${wv('ricarico_personalizzato') || wv('ammortamento') || wv('attrezzatura') || wv('attrezzatura_costo') ? 'open' : ''}><summary>Opzioni di vendita (ricarico personalizzato, ammortamento)</summary><div class="formgrid">
+      ${wi('Ricarico interno (%) - se vuoto, vale quello standard', 'ricarico_personalizzato', 'pct')}${wi('Descrizione attrezzatura', 'attrezzatura', 'text')}
+      ${wi('Costo attrezzatura (€)', 'attrezzatura_costo', 'num')}${wi('Anni di ammortamento', 'ammortamento_anni', 'num')}
+      ${wi('Quantità vendute in un anno', 'ammortamento_quantita', 'num')}${wi('Ammortamento unitario (€) – calcolato se compili costo, anni e quantità', 'ammortamento', 'num')}
+      ${wi('Ricarico su ammortamento (%)', 'ricarico_ammortamento', 'pct0')}
     </div></details>`;
     case 3: return `<div class="formgrid">
       ${wi('Lotto economico', 'lotto_economico', 'num')}${wi('Lotto minimo di vendita *', 'lotto_minimo_vendita', 'num')}${wi('Unità per confezione *', 'unita_per_confezione', 'num')}
       ${wi('Lunghezza barra', 'lunghezza_barra', 'num')}${wi('Note', 'note', 'text', 'wide')}
-    </div><div class="mini">Serie di appartenenza</div><div class="wizserie">${serieAll.map(x => tag(x, 'pick' + (wiz.serie.has(x.id) ? ' sel' : ''))).join('')}</div>`;
+    </div>${wiz.regInfo && wiz.regInfo.serie ? `<div class="warnbox">Serie indicata nel registro: «${esc(wiz.regInfo.serie)}». Selezionala qui sotto.</div>` : ''}<div class="mini">Serie di appartenenza</div><div class="wizserie">${serieAll.map(x => tag(x, 'pick' + (wiz.serie.has(x.id) ? ' sel' : ''))).join('')}</div>`;
     default: {
       const nm = (arr, id) => arr.find(x => String(x.id) === String(id))?.nome || '';
       const c = wizCalc();
@@ -1307,7 +1393,7 @@ function wizBody() {
         ['Lotto economico', wv('lotto_economico')], ['Lotto minimo', wv('lotto_minimo_vendita')], ['Confezione', wv('unita_per_confezione')], ['Note', wv('note')]])}
         <div class="mini">Serie</div><div>${[...wiz.serie].map(serieById).filter(Boolean).map(x => tag(x)).join('') || '<span class="who">—</span>'}</div></div>
         <div>${dl([['Fornitore', nm(lookups.fornitori, wv('fornitore_id'))], ['Codice fornitore', wv('codice_fornitore')], ['Codice articolo fornitore', wv('codice_articolo_fornitore')],
-          ['Prezzo di acquisto', wnum('prezzo_acquisto') === null ? 'non presente' : eur(wnum('prezzo_acquisto')) + ' €']])}
+          ['Prezzo di acquisto', wnum('prezzo_acquisto') === null ? 'non presente' : eurA(wnum('prezzo_acquisto')) + ' €']])}
         <div class="prev">${wizPreviewHtml()}</div></div></div>`;
     }
   }
@@ -1315,7 +1401,7 @@ function wizBody() {
 function renderWizard() {
   const last = wiz.step === STEPS.length - 1;
   $('drawerBody').innerHTML = `
-    <div class="mhead"><div class="tt"><h2>Nuovo articolo</h2><div class="sub">${wiz.from ? 'Copia di ' + esc(wiz.from) + ' – scrivi il nuovo codice e controlla i dati' : 'Compila i passaggi: il prezzo di vendita si calcola da solo'}</div></div>
+    <div class="mhead"><div class="tt"><h2>Nuovo articolo</h2><div class="sub">${wiz.reg ? 'Dal registro codici ' + esc(wiz.reg) + ' – controlla i dati e completa prezzo e quantità' : wiz.from ? 'Copia di ' + esc(wiz.from) + ' – scrivi il nuovo codice e controlla i dati' : 'Compila i passaggi: il prezzo di vendita si calcola da solo'}</div></div>
       <div class="mnav"><button class="btn" id="closeDrawer" title="Chiudi">✕</button></div></div>
     <div class="mbody">
       <div class="steps">${STEPS.map((n, i) => `<span class="st ${i === wiz.step ? 'on' : i < wiz.step ? 'done' : ''}">${i + 1}. ${n}</span>`).join('')}</div>
@@ -1343,7 +1429,7 @@ async function wizNext() {
   }
   if (wiz.step === 2) {
     for (const k of ['sconto_base', 'sconto_extra1', 'sconto_extra2', 'sconto_extra3']) { const v = wpct(k); if (v !== null && (isNaN(v) || v < 0 || v > 1)) { wiz.err = 'Gli sconti devono essere tra 0 e 100.'; return renderWizard(); } }
-    for (const k of ['prezzo_acquisto', 'variazione_prezzo', 'ricarico_personalizzato', 'ammortamento', 'ricarico_ammortamento']) { const v = wnum(k); if (v !== null && isNaN(v)) { wiz.err = 'Controlla i numeri inseriti nel prezzo.'; return renderWizard(); } }
+    for (const k of ['prezzo_acquisto', 'variazione_prezzo', 'ricarico_personalizzato', 'ammortamento', 'ricarico_ammortamento', 'attrezzatura_costo', 'ammortamento_anni', 'ammortamento_quantita']) { const v = wnum(k); if (v !== null && isNaN(v)) { wiz.err = 'Controlla i numeri inseriti nel prezzo.'; return renderWizard(); } }
   }
   if (wiz.step === 3) {
     for (const k of ['lotto_economico', 'lotto_minimo_vendita', 'unita_per_confezione', 'lunghezza_barra']) { const v = wnum(k); if (v !== null && isNaN(v)) { wiz.err = 'Controlla i numeri inseriti.'; return renderWizard(); } }
@@ -1361,7 +1447,7 @@ async function wizSave() {
     fornitore_id: I('fornitore_id'), codice_fornitore: T('codice_fornitore'), codice_articolo_fornitore: T('codice_articolo_fornitore'), origine_prezzo: T('origine_prezzo') || 'listino_fornitore',
     prezzo_acquisto: wnum('prezzo_acquisto'), variazione_prezzo: wpct('variazione_prezzo') || 0,
     sconto_base: wpct('sconto_base') || 0, sconto_extra1: wpct('sconto_extra1') || 0, sconto_extra2: wpct('sconto_extra2') || 0, sconto_extra3: wpct('sconto_extra3') || 0,
-    ricarico_personalizzato: wpct('ricarico_personalizzato'), attrezzatura: T('attrezzatura'), ammortamento: wnum('ammortamento'), ricarico_ammortamento: wpct('ricarico_ammortamento') || 0, obsoleto: false
+    ricarico_personalizzato: wpct('ricarico_personalizzato'), attrezzatura: T('attrezzatura'), attrezzatura_costo: wnum('attrezzatura_costo'), ammortamento_anni: wnum('ammortamento_anni'), ammortamento_quantita: wnum('ammortamento_quantita'), ammortamento: ammCalc(wv('attrezzatura_costo'), wv('ammortamento_anni'), wv('ammortamento_quantita')) ?? wnum('ammortamento'), ricarico_ammortamento: wpct('ricarico_ammortamento') || 0, obsoleto: false, non_codificato: true
   };
   if (pl.prezzo_acquisto !== null) pl.data_ultima_variazione = new Date().toISOString().slice(0, 10);
   const ins = await sb.from('articoli').insert(pl).select('id').single();
@@ -1369,6 +1455,10 @@ async function wizSave() {
   const id = ins.data.id;
   if (wiz.serie.size) await sb.from('articoli_sistemi').insert([...wiz.serie].map(sid => ({ articolo_id: id, sistema_id: sid })));
   if (pl.prezzo_acquisto !== null) await sb.rpc('aggiorna_prezzo_vendita', { p_articolo: id });
+  if (/^(EA|EG|EU|EP|AG|EK|EL)-\d{4}$/.test(pl.codice)) {
+    const fm = lookups.famiglie.find(x => String(x.id) === String(pl.famiglia_id)), sp = lookups.fornitori.find(x => x.id === pl.fornitore_id);
+    await sb.from('registro_codici').upsert({ codice: pl.codice, famiglia: fm ? fm.nome : '', descrizione: pl.descrizione, descrizione_en: pl.descrizione_en, fornitore: sp ? sp.nome : null, codice_fornitore: pl.codice_articolo_fornitore, serie: [...wiz.serie].map(serieById).filter(Boolean).map(x => x.nome).join('; ') || null }, { onConflict: 'codice', ignoreDuplicates: true });
+  }
   wiz = null;
   $('q').value = pl.codice; clearFilters(); page = 0; buildHead(); await load();
   showCreated(id, pl.codice);
@@ -1381,6 +1471,7 @@ $('drawerBody').addEventListener('input', (e) => {
   wiz.d[e.target.dataset.k] = e.target.value;
   if (wiz.step === 2) { const p = $('wizPrev'); if (p) p.innerHTML = wizPreviewHtml(); }
 });
+$('drawerBody').addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.k; if (k === 'attrezzatura_costo' || k === 'ammortamento_anni' || k === 'ammortamento_quantita') ammSync(); });
 $('drawerBody').addEventListener('click', (e) => {
   if (!wiz) return;
   const w = e.target.closest('[data-wiz]');
@@ -1391,6 +1482,7 @@ $('drawerBody').addEventListener('click', (e) => {
 /* ---------- tendine con voce nuova, autocompilazione e nuovo fornitore ---------- */
 $('drawer').addEventListener('change', (e) => {
   const t = e.target;
+  if (wiz && t.matches('select[data-k="famiglia_id"]')) wizProposeCode(t.value);
   if (t.matches('select[data-k="fornitore_id"]') && lookups) {
     const f = lookups.fornitori.find(x => String(x.id) === t.value), c = $('drawer').querySelector('[data-k="codice_fornitore"]');
     if (f && f.codice && c) { c.value = f.codice; c.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -1538,10 +1630,12 @@ async function bulkGo() {
   b.items = []; renderBulk();
 }
 /* ===== importazione listini fornitori ===== */
+// differenze sotto lo 0,005% del prezzo attuale sono considerate rumore di arrotondamento
+const prezzoDiverso = (att, nuovo) => { if (att == null) return true; att = Number(att); nuovo = Number(nuovo); if (att === 0) return Math.abs(nuovo) > 1e-6; return Math.abs(nuovo - att) / Math.abs(att) > 5e-5; };
 let imp = null;
 const normKey = (v) => String(v ?? '').trim().toUpperCase();
 const normSheet = (v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const fmt4 = (v) => v === null || v === undefined ? '' : Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const fmt4 = (v) => v === null || v === undefined ? '' : Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 5 });
 const r5 = (n) => Math.round(n * 1e5) / 1e5;
 function cellTxt(v) {
   if (v === null || v === undefined) return '';
@@ -1576,7 +1670,7 @@ const IMPCOLS = 'id,codice,descrizione,codice_articolo_fornitore,prezzo_acquisto
 async function openImport() {
   if (!isAdmin) return;
   try { await ensureLookups(); } catch (e) { await ask({ title: 'Errore', text: 'Non riesco a leggere l\'elenco dei fornitori: ' + (e.message || e), ok: 'Chiudi', warn: true }); return; }
-  imp = { step: 0, mode: 'file', fid: '', newName: '', pct: '', file: '', sheets: [], sheet: 0, hdr: 0, col: { cod: -1, prezzo: -1, conf: -1, un: -1, codf: -1 }, key: 'forn', updConf: true, res: null, off: new Set(), done: null, busy: false, msg: '', err: '' };
+  imp = { step: 0, mode: 'file', fid: '', newName: '', pct: '', file: '', sheets: [], sheet: 0, hdr: 0, col: { cod: -1, prezzo: -1, conf: -1, un: -1, codf: -1 }, key: 'forn', updConf: true, res: null, off: new Set(), done: null, busy: false, msg: '', err: '', data: new Date().toLocaleDateString('sv-SE') };
   closeSerie(); $('veil').classList.remove('hidden'); $('drawer').classList.remove('hidden'); impRender();
 }
 const impSupName = () => imp.fid === '__new__' ? imp.newName : (lookups.fornitori.find(x => String(x.id) === String(imp.fid)) || {}).nome || '';
@@ -1640,16 +1734,18 @@ function impRender() {
     foot = `<button class="btn" data-impgo="back" ${busy ? 'disabled' : ''}>← Indietro</button><button class="btn primary" data-impgo="next" ${busy || !s ? 'disabled' : ''}>Controlla le differenze →</button>`;
   } else if (imp.step === 2) {
     const r = imp.res, rows = r ? r.rows : [], shown = rows.slice(0, 500);
-    const inc = rows.filter(x => !imp.off.has(x.a.id)).length;
+    const inc = rows.filter(x => !imp.off.has(x.a.id)).length + (imp.selMiss ? imp.selMiss.size : 0);
     const chip = (t) => `<span style="display:inline-block;margin:0 8px 6px 0;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:12px">${t}</span>`;
-    body = r ? `<div>${chip(`<b>${rows.length}</b> da aggiornare`)}${chip(`<b>${r.same}</b> già uguali`)}${r.notFound.length ? chip(`<b>${r.notFound.length}</b> nel file ma non nel database`) : ''}${r.missing ? chip(`<b>${r.missing}</b> articoli del fornitore non presenti nel file (non toccati)`) : ''}${r.obsolete ? chip(`<b>${r.obsolete}</b> obsoleti (saltati)`) : ''}${r.dup ? chip(`<b>${r.dup}</b> codici doppi nel file (preso il primo)`) : ''}${r.skipped ? chip(`<b>${r.skipped}</b> righe senza prezzo valido`) : ''}</div>
-      ${rows.length ? `<div class="impscroll"><table class="imptbl"><tr><th><input type="checkbox" data-imp="all" ${inc === rows.length ? 'checked' : ''}></th><th>Codice</th><th>Cod. fornitore</th><th>Descrizione</th><th class="n">Prezzo attuale</th><th class="n">Nuovo prezzo</th><th class="n">Δ</th><th class="n">Confezione</th><th></th></tr>
+    body = r ? `<div class="formgrid" style="margin:0 0 12px"><label class="f"><span>I nuovi prezzi sono in vigore dal</span><input type="date" data-imp="data" value="${esc(imp.data || '')}"></label><span class="hint" style="align-self:end;margin:0 0 6px">Questa data viene salvata come ultima variazione e nello storico prezzi.</span></div><div>${chip(`<b>${rows.length}</b> da aggiornare`)}${chip(`<b>${r.same}</b> già uguali`)}${r.notFound.length ? chip(`<b>${r.notFound.length}</b> nel file ma non nel database`) : ''}${r.missing ? chip(`<b>${r.missing}</b> articoli del fornitore non presenti nel file`) : ''}${r.obsolete ? chip(`<b>${r.obsolete}</b> obsoleti (saltati)`) : ''}${r.dup ? chip(`<b>${r.dup}</b> codici doppi nel file (preso il primo)`) : ''}${r.skipped ? chip(`<b>${r.skipped}</b> righe senza prezzo valido`) : ''}</div>
+      ${rows.length ? `<div class="impscroll"><table class="imptbl"><tr><th><input type="checkbox" data-imp="all" ${rows.every(x => !imp.off.has(x.a.id)) ? 'checked' : ''}></th><th>Codice</th><th>Cod. fornitore</th><th>Descrizione</th><th class="n">Prezzo attuale</th><th class="n">Nuovo prezzo</th><th class="n">Δ</th><th class="n">Confezione</th><th></th></tr>
       ${shown.map(x => { const a = x.a, old = a.prezzo_acquisto, d = old == null || !x.priceCh ? null : (x.newP - Number(old)) / Number(old) * 100;
-        return `<tr><td><input type="checkbox" data-imp="tog" data-id="${a.id}" ${imp.off.has(a.id) ? '' : 'checked'}></td><td><b>${esc(a.codice)}</b></td><td>${esc(x.cod || a.codice_articolo_fornitore || '')}</td><td>${esc(String(a.descrizione || '').slice(0, 48))}</td><td class="n">${fmt4(old)}</td><td class="n">${x.priceCh ? '<b>' + fmt4(x.newP) + '</b>' : fmt4(old)}</td><td class="n ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d === null ? (x.priceCh ? 'nuovo' : '') : (d > 0 ? '+' : '') + d.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '%'}</td><td class="n">${x.confCh ? fmt4(a.unita_per_confezione) + ' → <b>' + fmt4(x.newConf) + '</b>' : ''}</td><td style="color:var(--warn)">${esc(x.note || '')}</td></tr>`; }).join('')}</table></div>${rows.length > shown.length ? `<div class="hint">Mostrate le prime ${shown.length} righe su ${rows.length}: l'importazione applica tutte quelle selezionate.</div>` : ''}` : '<p>Nessuna differenza: il listino è già allineato.</p>'}` : '';
+        return `<tr><td><input type="checkbox" data-imp="tog" data-id="${a.id}" ${imp.off.has(a.id) ? '' : 'checked'}></td><td><b>${esc(a.codice)}</b></td><td>${esc(x.cod || a.codice_articolo_fornitore || '')}</td><td>${esc(String(a.descrizione || '').slice(0, 48))}</td><td class="n">${fmt4(old)}</td><td class="n">${x.priceCh ? '<b>' + fmt4(x.newP) + '</b>' : fmt4(old)}</td><td class="n ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d === null ? (x.priceCh ? 'nuovo' : '') : (d > 0 ? '+' : '') + d.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '%'}</td><td class="n">${x.confCh ? fmt4(a.unita_per_confezione) + ' → <b>' + fmt4(x.newConf) + '</b>' : ''}</td><td style="color:var(--warn)">${esc(x.note || '')}</td></tr>`; }).join('')}</table></div>${rows.length > shown.length ? `<div class="hint">Mostrate le prime ${shown.length} righe su ${rows.length}: l'importazione applica tutte quelle selezionate.</div>` : ''}` : '<p>Nessuna differenza di prezzo: il listino è già allineato.</p>'}
+      ${r.missing ? `<h4 style="margin:18px 0 4px">Articoli non presenti nel file del fornitore (${r.missing})</h4><div class="hint" style="margin:0 0 6px">Il fornitore non li ha più in listino. Spunta quelli da togliere dal nostro listino: verranno segnati come <b>obsoleti</b> (potrai sempre riattivarli).</div><div class="impscroll"><table class="imptbl"><tr><th><input type="checkbox" data-imp="allm" ${imp.selMiss.size === r.missList.length ? 'checked' : ''}></th><th>Codice</th><th>Cod. fornitore</th><th>Descrizione</th><th class="n">Prezzo acquisto</th></tr>${r.missList.slice(0, 500).map(a => `<tr><td><input type="checkbox" data-imp="togm" data-id="${a.id}" ${imp.selMiss.has(a.id) ? 'checked' : ''}></td><td><b>${esc(a.codice)}</b></td><td>${esc(a.codice_articolo_fornitore || '')}</td><td>${esc(String(a.descrizione || '').slice(0, 48))}</td><td class="n">${fmt4(a.prezzo_acquisto)}</td></tr>`).join('')}</table></div>${r.missing > 500 ? `<div class="hint">Mostrati i primi 500 su ${r.missing}.</div>` : ''}` : ''}` : '';
     foot = `<button class="btn" data-impgo="back" ${busy ? 'disabled' : ''}>← Indietro</button><span><span id="impCnt" style="color:var(--muted);margin-right:10px">${imp.msg || (inc + ' selezionati')}</span><button class="btn primary" id="impApply" data-impgo="apply" ${busy || !inc ? 'disabled' : ''}>Applica ${inc ? inc + ' modifiche' : ''}</button></span>`;
   } else {
-    const d = imp.done || { n: 0, nv: 0, np: 0 };
-    body = `<p style="font-size:16px"><b>Importazione completata.</b></p><p>Articoli aggiornati: <b>${d.n}</b>${d.np ? ` (di cui <b>${d.np}</b> con nuovo prezzo di acquisto)` : ''}.</p>${d.np ? `<p>Prezzi di vendita ricalcolati e aumentati: <b>${d.nv}</b>. Gli altri restano come prima, perché il prezzo di vendita non scende mai.</p>` : ''}
+    const d = imp.done || { n: 0, nv: 0, np: 0, no: 0, dv: '' };
+    body = `<p style="font-size:16px"><b>Importazione completata.</b></p><p>Articoli aggiornati: <b>${d.n}</b>${d.np ? ` (di cui <b>${d.np}</b> con nuovo prezzo di acquisto, in vigore dal <b>${d.dv}</b>)` : ''}.</p>${d.np ? `<p>Prezzi di vendita ricalcolati e aumentati: <b>${d.nv}</b>. Gli altri restano come prima, perché il prezzo di vendita non scende mai.</p>` : ''}
+      ${d.no ? `<p>Articoli segnati come obsoleti perché non più nel listino del fornitore: <b>${d.no}</b>.</p>` : ''}
       ${imp.res && imp.res.notFound.length ? `<p>${imp.res.notFound.length} codici del file non sono nel database: <button class="btn" data-impgo="nf">Scarica l'elenco in Excel</button></p>` : ''}`;
     foot = `<span></span><button class="btn primary" id="closeDrawer">Chiudi</button>`;
   }
@@ -1661,7 +1757,7 @@ function impRender() {
 async function impCompute() {
   imp.err = ''; imp.busy = true; imp.msg = 'Controllo in corso…'; impRender();
   try {
-    const out = { rows: [], notFound: [], same: 0, missing: 0, obsolete: 0, dup: 0, skipped: 0 };
+    const out = { rows: [], notFound: [], missList: [], same: 0, missing: 0, obsolete: 0, dup: 0, skipped: 0 };
     const newSup = imp.fid === '__new__', fid = newSup ? null : Number(imp.fid);
     if (imp.mode === 'pct') {
       const p = parseNum(imp.pct.replace('%', '')) / 100;
@@ -1670,7 +1766,7 @@ async function impCompute() {
         if (a.obsoleto) { out.obsolete++; continue; }
         if (a.prezzo_acquisto == null) { out.skipped++; continue; }
         const np = r5(Number(a.prezzo_acquisto) * (1 + p));
-        if (Math.abs(np - Number(a.prezzo_acquisto)) < 1e-6) { out.same++; continue; }
+        if (!prezzoDiverso(a.prezzo_acquisto, np)) { out.same++; continue; }
         out.rows.push({ a, newP: np, priceCh: true, confCh: false, newConf: null, cod: null, codCh: false, note: '' });
       }
     } else {
@@ -1690,7 +1786,7 @@ async function impCompute() {
       const group = (arr, f) => { const m = new Map(); for (const a of arr) { const k = normKey(f(a)); if (!k) continue; if (!m.has(k)) m.set(k, []); m.get(k).push(a); } return m; };
       const supName = (id) => (lookups.fornitori.find(x => x.id === id) || {}).nome || '';
       let sup = [], byF = new Map(), byN = new Map();
-      if (key === 'forn' || key === 'both') { sup = await fetchAll(() => sb.from('articoli').select(IMPCOLS).eq('fornitore_id', fid).order('id')); byF = group(sup, a => a.codice_articolo_fornitore); }
+      if (!newSup) { sup = await fetchAll(() => sb.from('articoli').select(IMPCOLS).eq('fornitore_id', fid).order('id')); } byF = (key === 'forn' || key === 'both') ? group(sup, a => a.codice_articolo_fornitore) : new Map();
       const rest = [...entries].filter(([k]) => !byF.has(k)).map(x => x[1]);
       if (key === 'nostro') byN = group(await fetchByOur([...entries.values()]), a => a.codice);
       else if (key === 'both' && rest.length) byN = group(await fetchByOur(rest), a => a.codice);
@@ -1702,7 +1798,7 @@ async function impCompute() {
         for (const a of ms) {
           matched.add(a.id);
           if (a.obsoleto) { out.obsolete++; continue; }
-          const priceCh = a.prezzo_acquisto == null || Math.abs(e.price - Number(a.prezzo_acquisto)) > 1e-6;
+          const priceCh = prezzoDiverso(a.prezzo_acquisto, e.price);
           const newConf = imp.updConf ? e.conf : null, confCh = newConf != null && Number(a.unita_per_confezione) !== newConf;
           const other = our && a.fornitore_id != null && a.fornitore_id !== fid;
           const fornCh = our && a.fornitore_id !== fid && !other;
@@ -1712,16 +1808,18 @@ async function impCompute() {
           out.rows.push({ a, newP: e.price, priceCh, confCh, newConf, cod: codCh ? e.codf : null, codCh, note: other ? 'ha già un altro fornitore (' + supName(a.fornitore_id) + ')' : (fornCh ? 'imposta il fornitore' : (our && key === 'both' ? 'trovato col nostro codice' : '')), other });
         }
       }
-      if (key === 'forn' || key === 'both') out.missing = sup.filter(a => !a.obsoleto && !matched.has(a.id)).length;
+      out.missList = sup.filter(a => !a.obsoleto && !matched.has(a.id)).sort((x, y) => String(x.codice).localeCompare(String(y.codice), 'it')); out.missing = out.missList.length;
     }
-    imp.res = out; imp.off = new Set(out.rows.filter(x => x.other).map(x => x.a.id)); imp.step = 2;
+    imp.res = out; imp.selMiss = new Set(); imp.off = new Set(out.rows.filter(x => x.other).map(x => x.a.id)); imp.step = 2;
   } catch (e) { imp.err = 'Errore: ' + (e.message || e); }
   imp.busy = false; imp.msg = ''; impRender();
 }
 async function impApply() {
-  const sel = imp.res.rows.filter(x => !imp.off.has(x.a.id)); if (!sel.length) return;
+  const sel = imp.res.rows.filter(x => !imp.off.has(x.a.id)), miss = [...imp.selMiss]; if (!sel.length && !miss.length) return;
+  if (!imp.data) { imp.err = 'Scegli da quando i nuovi prezzi sono in vigore.'; return impRender(); }
+  const dvig = imp.data, dvigIt = dvig.split('-').reverse().join('/');
   const newSup = imp.fid === '__new__';
-  if (!(await ask({ title: 'Applicare il listino?', text: `Verranno aggiornati ${sel.length} articoli${newSup ? ' e creato il fornitore ' + imp.newName.trim().toUpperCase() : ''}. I prezzi di vendita si ricalcolano e non scendono mai.`, ok: 'Applica', cancel: 'Annulla' }))) return;
+  if (!(await ask({ title: 'Applicare il listino?', text: `Verranno aggiornati ${sel.length} articoli${miss.length ? ' e segnati come obsoleti ' + miss.length + ' articoli non più presenti nel file' : ''}${newSup ? ' e creato il fornitore ' + imp.newName.trim().toUpperCase() : ''}. Prezzi in vigore dal ${dvigIt}. I prezzi di vendita si ricalcolano e non scendono mai.`, ok: 'Applica', cancel: 'Annulla' }))) return;
   imp.busy = true; imp.err = ''; imp.msg = 'Applico le modifiche…'; impRender();
   try {
     let fid = newSup ? null : Number(imp.fid);
@@ -1734,10 +1832,12 @@ async function impApply() {
     const setSup = imp.mode === 'file' && (newSup || imp.key === 'nostro' || imp.key === 'both');
     const rows = sel.map(x => ({ id: x.a.id, prezzo: x.priceCh ? x.newP : null, conf: x.confCh ? x.newConf : null, cod: x.codCh ? x.cod : null }));
     let n = 0;
-    for (let i = 0; i < rows.length; i += 400) { const r = await sb.rpc('importa_listino', { p_forn: setSup ? fid : null, p_rows: rows.slice(i, i + 400) }); if (r.error) throw r.error; n += r.data || 0; imp.msg = `Aggiornati ${n} di ${rows.length}…`; const c = $('impCnt'); if (c) c.textContent = imp.msg; }
+    for (let i = 0; i < rows.length; i += 400) { const r = await sb.rpc('importa_listino', { p_forn: setSup ? fid : null, p_data: dvig, p_rows: rows.slice(i, i + 400) }); if (r.error) throw r.error; n += r.data || 0; imp.msg = `Aggiornati ${n} di ${rows.length}…`; const c = $('impCnt'); if (c) c.textContent = imp.msg; }
     const pids = sel.filter(x => x.priceCh).map(x => x.a.id); let nv = 0;
-    for (let i = 0; i < pids.length; i += 400) { const r = await sb.rpc('aggiorna_prezzi_vendita', { p_articoli: pids.slice(i, i + 400) }); if (r.error) throw r.error; nv += r.data || 0; }
-    imp.done = { n, nv, np: pids.length }; imp.step = 3;
+    for (let i = 0; i < pids.length; i += 400) { const r = await sb.rpc('aggiorna_prezzi_vendita', { p_articoli: pids.slice(i, i + 400), p_data: dvig }); if (r.error) throw r.error; nv += r.data || 0; }
+    let no = 0;
+    for (let i = 0; i < miss.length; i += 300) { const r = await sb.from('articoli').update({ obsoleto: true }).in('id', miss.slice(i, i + 300)); if (r.error) throw r.error; no += Math.min(300, miss.length - i); }
+    imp.done = { n, nv, np: pids.length, no, dv: dvigIt }; imp.step = 3;
   } catch (e) { imp.err = 'Errore: ' + (e.message || e) + ' — alcune modifiche potrebbero essere già state applicate: ripeti il controllo.'; }
   imp.busy = false; imp.msg = ''; impRender(); load();
 }
@@ -1759,7 +1859,10 @@ $('drawerBody').addEventListener('change', async (e) => {
   else if (k === 'key') { imp.key = t.value; impRender(); }
   else if (k === 'col') { imp.col[t.dataset.c] = Number(t.value); impRender(); }
   else if (k === 'updconf') imp.updConf = t.checked;
-  else if (k === 'tog') { const id = Number(t.dataset.id); t.checked ? imp.off.delete(id) : imp.off.add(id); const inc = imp.res.rows.length - imp.off.size, c = $('impCnt'), b = $('impApply'); if (c) c.textContent = inc + ' selezionati'; if (b) { b.disabled = !inc; b.textContent = 'Applica ' + (inc ? inc + ' modifiche' : ''); } }
+  else if (k === 'data') imp.data = t.value;
+  else if (k === 'tog') { const id = Number(t.dataset.id); t.checked ? imp.off.delete(id) : imp.off.add(id); const inc = imp.res.rows.length - imp.off.size + imp.selMiss.size, c = $('impCnt'), b = $('impApply'); if (c) c.textContent = inc + ' selezionati'; if (b) { b.disabled = !inc; b.textContent = 'Applica ' + (inc ? inc + ' modifiche' : ''); } }
+  else if (k === 'togm') { const id = Number(t.dataset.id); t.checked ? imp.selMiss.add(id) : imp.selMiss.delete(id); impRender(); }
+  else if (k === 'allm') { imp.selMiss = t.checked ? new Set(imp.res.missList.map(a => a.id)) : new Set(); impRender(); }
   else if (k === 'all') { imp.off = t.checked ? new Set() : new Set(imp.res.rows.map(x => x.a.id)); impRender(); }
 });
 $('drawerBody').addEventListener('click', async (e) => {
@@ -1789,6 +1892,7 @@ let rel = null;
 const RELCOLS = 'id,codice,codice_padre,descrizione,finitura,famiglia,tipo_hardware,materiale_base,unita_misura,lotto_minimo_vendita,unita_per_confezione,lunghezza_barra,prezzo_vendita,note,colore,codice_nav';
 const LOGHI_B64 = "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";
 const EKU_B64 = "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";
+const PRF_VERDI = new Set(['EG-0005','EG-0006','EG-0007','EG-0008','EG-0009','EG-0035','EG-0041','EG-0053']); // verghe da 3 m: nel listino Logikal il prezzo va moltiplicato per i metri della verga
 const PRF_ESCLUSI = new Set(['124-26','124-3','124-AM','124-AV','124-AZ','124-BO','124-BV','124-CG','124-DG','124-GG','124-GP','124-LB','124-LR','124-NE','124-OR','124-RA','124-RC','124-RR','124-RW','124-VA','124-VP','124-VV']);
 const dIT = (d, sep) => { const [y, m, g] = String(d).slice(0, 10).split('-'); return g + sep + m + sep + y; };
 const relNum = (v) => v == null || v === '' ? null : Number(v);
@@ -1819,7 +1923,7 @@ function relRender() {
       <label class="f"><span>Numero della release *</span><input type="text" data-rel="numero" value="${esc(rel.numero)}"></label>
       <label class="f"><span>Anno *</span><input type="text" data-rel="anno" value="${esc(rel.anno)}"></label>
       <label class="f"><span>Data di entrata in vigore *</span><input type="date" data-rel="data" value="${esc(rel.data)}"></label></div>
-      <div class="hint">La release fotografa i prezzi di vendita attuali di tutti gli articoli non obsoleti. Da questa fotografia si generano tutti i file, anche in futuro.</div>
+      <div class="hint">La release fotografa i prezzi di vendita attuali di tutti gli articoli non obsoleti e già codificati (gli articoli non codificati restano esclusi). Da questa fotografia si generano tutti i file, anche in futuro.</div>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" data-relgo="create" ${rel.busy ? 'disabled' : ''}>Crea release</button><button class="btn" data-relgo="cancel" ${rel.busy ? 'disabled' : ''}>Annulla</button></div></div>` : '';
   const rows = L.map(x => `<div class="box" style="margin:10px 0;padding:12px 14px">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:16px">Release ${esc(x.codice)}</b><span style="color:var(--muted)">in vigore dal ${dIT(x.data_entrata_in_vigore, '/')} · ${x.n} articoli</span>
@@ -1828,24 +1932,118 @@ function relRender() {
         <button class="btn" data-relx="cli" data-id="${x.id}" ${rel.busy ? 'disabled' : ''}>Listino clienti</button>
         <button class="btn" data-relx="prf" data-id="${x.id}" ${rel.busy ? 'disabled' : ''}>Logikal</button>
         <button class="btn" data-relx="nav" data-id="${x.id}" ${rel.busy ? 'disabled' : ''}>NAV</button>
-        <button class="btn" data-relx="fpp" data-id="${x.id}" ${rel.busy ? 'disabled' : ''}>Fp-Pro</button></div></div>`).join('');
+        <button class="btn" data-relx="fpp" data-id="${x.id}" ${rel.busy ? 'disabled' : ''}>Fp-Pro</button>
+        <select data-relcmp="${x.id}" style="margin-left:auto;max-width:220px" ${rel.busy ? 'disabled' : ''}><option value="">Confronta con…</option>${L.filter(y => y.id !== x.id).map(y => `<option value="${y.id}">Release ${esc(y.codice)}</option>`).join('')}<option value="__xls__">Un file Excel…</option></select></div></div>`).join('');
   $('drawerBody').innerHTML = `<div class="mhead"><div class="tt"><h2>Release ed esportazioni</h2><div class="sub">Listini di vendita pubblicati e file da inviare</div></div><button class="btn" id="closeDrawer" type="button">✕</button></div>
-    <div class="mbody">${isAdmin && !rel.form ? `<button class="btn primary" data-relgo="new" ${rel.busy ? 'disabled' : ''}>+ Nuova release</button>` : ''}${form}
+    <div class="mbody"><input type="file" id="relExtFile" accept=".xlsx,.xlsm,.csv,.txt" hidden>${isAdmin && !rel.form ? `<button class="btn primary" data-relgo="new" ${rel.busy ? 'disabled' : ''}>+ Nuova release</button>` : ''}${form}
     ${rel.err ? `<div style="color:#c0392b;margin:10px 0">${esc(rel.err)}</div>` : ''}
     <div id="relMsg" style="margin:10px 0;color:var(--muted)">${esc(rel.msg)}</div>
+    ${relExtHtml()}${relCmpHtml()}
+    
     ${rows || (rel.err ? '' : '<p class="hint">Non c\'è ancora nessuna release.' + (isAdmin ? ' Crea la prima con il pulsante qui sopra.' : '') + '</p>')}</div>`;
 }
 function relSay(m, bad) { rel.msg = m; const el = document.getElementById('relMsg'); if (el) { el.style.color = bad ? '#c0392b' : 'var(--muted)'; el.textContent = m; } }
+function relDiff(oldA, newA) {
+  const P = (a) => a.haP ? a.pv : null, mo = new Map(oldA.map(a => [a.c, a])), mn = new Map(newA.map(a => [a.c, a]));
+  const camb = [], nuovi = [], usciti = [];
+  newA.forEach(a => {
+    const o = mo.get(a.c), pn = P(a);
+    if (!o) { nuovi.push({ c: a.c, d: a.d, n: pn }); return; }
+    const po = P(o);
+    if ((po == null) !== (pn == null) || (po != null && Math.abs(pn - po) >= 0.005)) camb.push({ c: a.c, d: a.d, o: po, n: pn, diff: po != null && pn != null ? r2(pn - po) : null, p: po ? (pn - po) / po : null });
+  });
+  oldA.forEach(a => { if (!mn.has(a.c)) usciti.push({ c: a.c, d: a.d, o: P(a) }); });
+  return { camb, nuovi, usciti };
+}
+async function relCompare(idX, idY) {
+  const X = rel.list.find(v => v.id === idX), Y = rel.list.find(v => v.id === idY); if (!X || !Y) return;
+  const k = (r) => String(r.data_entrata_in_vigore).slice(0, 10) + String(r.anno * 100 + r.numero), nu = k(X) >= k(Y) ? X : Y, ve = nu === X ? Y : X;
+  rel.busy = true; rel.err = ''; relRender(); relSay('Confronto in corso…');
+  try {
+    const [dn, dv] = await Promise.all([relData(nu.id), relData(ve.id)]);
+    rel.cmp = { nu: 'release ' + nu.codice, ve: 'release ' + ve.codice, nuD: nu.data_entrata_in_vigore, veD: ve.data_entrata_in_vigore, asc: false, ...relDiff(dv.art, dn.art) };
+    rel.busy = false; relRender(); relSay('');
+  } catch (e) { rel.busy = false; relRender(); relSay('Errore: ' + (e.message || e), true); }
+}
+function relCmpHtml() {
+  const c = rel.cmp; if (!c) return '';
+  const f = (v) => v == null ? '—' : eur(v), sg = (v) => v == null ? '—' : (v > 0 ? '+' : '') + eur(v), pp = (v) => v == null ? '—' : (v > 0 ? '+' : '') + (v * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' %';
+  const rows = c.camb.slice().sort((p, q) => (c.asc ? 1 : -1) * ((p.p ?? -Infinity) - (q.p ?? -Infinity))), MAX = 300;
+  const up = c.camb.filter(r => r.diff > 0).length, dn = c.camb.filter(r => r.diff < 0).length, withP = c.camb.filter(r => r.p != null), avg = withP.length ? withP.reduce((t, r) => t + r.p, 0) / withP.length : null;
+  const tr = (r) => `<tr><td><b>${esc(r.c)}</b></td><td>${esc(r.d)}</td><td style="text-align:right">${f(r.o)}</td><td style="text-align:right">${f(r.n)}</td><td style="text-align:right">${sg(r.diff)}</td><td style="text-align:right">${pp(r.p)}</td></tr>`;
+  const mini = (t, a, col) => a.length ? `<details style="margin-top:8px"><summary><b>${t} (${a.length})</b></summary><div class="impscroll"><table class="imptbl"><tbody>${a.slice(0, MAX).map(r => `<tr><td><b>${esc(r.c)}</b></td><td>${esc(r.d)}</td><td style="text-align:right">${f(r[col])}</td></tr>`).join('')}</tbody></table></div>${a.length > MAX ? `<div class="hint">Mostro i primi ${MAX}: il resto è nel file Excel.</div>` : ''}</details>` : '';
+  return `<div class="box" style="margin:14px 0;padding:12px 14px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:16px">Confronto: ${esc(c.ve)} → ${esc(c.nu)}</b>${c.veD ? `<span style="color:var(--muted)">dal ${dIT(c.veD, '/')} al ${dIT(c.nuD, '/')}</span>` : ''}
+    <span style="margin-left:auto;display:flex;gap:8px"><button class="btn" data-relgo="cmpxls">Scarica in Excel</button><button class="btn" data-relgo="cmpclose">Chiudi</button></span></div>
+    <div style="margin:8px 0">${c.camb.length} prezzi cambiati (${up} aumenti, ${dn} ribassi${avg == null ? '' : ', variazione media ' + pp(avg)}) · ${c.ext ? `${c.nuovi.length} presenti solo nella release · ${c.usciti.length} presenti solo nell'Excel` : `${c.nuovi.length} articoli nuovi · ${c.usciti.length} usciti dalla release`}</div>
+    ${rows.length ? `<div class="impscroll"><table class="imptbl"><thead><tr><th>Codice</th><th>Descrizione</th><th style="text-align:right">${c.lo || 'Prima'} (€)</th><th style="text-align:right">${c.ln || 'Ora'} (€)</th><th style="text-align:right">Differenza (€)</th><th style="text-align:right"><a href="#" data-relgo="cmpsort" style="color:inherit">Variazione % ${c.asc ? '▲' : '▼'}</a></th></tr></thead><tbody>${rows.slice(0, MAX).map(tr).join('')}</tbody></table></div>${rows.length > MAX ? `<div class="hint">Mostro i primi ${MAX} su ${rows.length}: l'elenco completo è nel file Excel.</div>` : ''}` : '<p class="hint">Nessun prezzo cambiato tra le due release.</p>'}
+    ${mini(c.tN || 'Articoli nuovi', c.nuovi, 'n')}${mini(c.tU || 'Articoli usciti dalla release', c.usciti, 'o')}</div>`;
+}
+async function relCmpXlsx() {
+  const c = rel.cmp; if (!c) return; await loadExcelJS(); const wb = new ExcelJS.Workbook();
+  const sh = (nome, cols, widths, righe, fmt) => { const ws = wb.addWorksheet(nome, { views: [{ state: 'frozen', ySplit: 1 }] }); relHead(ws, cols, widths); righe.forEach(r => { const row = ws.addRow(r); Object.entries(fmt).forEach(([i, f]) => { row.getCell(Number(i)).numFmt = f; }); }); ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } }; };
+  sh('Prezzi cambiati', ['Codice', 'Descrizione', (c.lo || 'Prima') + ' (€)', (c.ln || 'Ora') + ' (€)', 'Differenza (€)', 'Variazione %'], [18, 70, 12, 12, 14, 14], c.camb.slice().sort((p, q) => (q.p ?? -Infinity) - (p.p ?? -Infinity)).map(r => [r.c, r.d, r.o, r.n, r.diff, r.p]), { 3: '0.00', 4: '0.00', 5: '0.00', 6: '0.0%' });
+  sh(c.sN || 'Nuovi', ['Codice', 'Descrizione', 'Prezzo (€)'], [18, 70, 12], c.nuovi.map(r => [r.c, r.d, r.n]), { 3: '0.00' });
+  sh(c.sU || 'Usciti', ['Codice', 'Descrizione', 'Prezzo (€)'], [18, 70, 12], c.usciti.map(r => [r.c, r.d, r.o]), { 3: '0.00' });
+  await relXlsx(wb, `Confronto ${c.ve} - ${c.nu}.xlsx`);
+}
+
+const relParseNum = (v) => { let t = String(v ?? '').replace(/[€\s]/g, ''); if (t === '') return null; if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); const n = Number(t); return isFinite(n) ? n : null; };
+function relExtCols() {
+  const e = rel.ext, h = impRows(e.sheets[e.sheet])[e.hdr] || [];
+  const find = (...res) => { for (const re of res) { const i = h.findIndex(c => re.test(c)); if (i >= 0) return i; } return -1; };
+  e.col = { cod: find(/cod.*art|^cod/i, /cod|art/i), prz: find(/prezzo.*unit|prezzo.*vend|^prezzo|price/i, /vendita|listino/i), desc: find(/descr/i) };
+}
+function relExtAuto() {
+  const e = rel.ext, rows = impRows(e.sheets[e.sheet]); let best = 0, bs = -1;
+  for (let i = 0; i < Math.min(rows.length, 30); i++) { const sc = (rows[i] || []).filter(c => /cod|art|descr|prezzo|listino|price|item/i.test(c)).length; if (sc > bs) { bs = sc; best = i; } }
+  e.hdr = bs >= 2 ? best : 0; relExtCols();
+}
+async function relExtLoad(file) {
+  const name = file.name.toLowerCase(); let sheets;
+  if (name.endsWith('.csv') || name.endsWith('.txt')) { const buf = await file.arrayBuffer(); let t = new TextDecoder('utf-8').decode(buf); if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf); sheets = [{ name: file.name, rows: parseCSV(t) }]; }
+  else if (name.endsWith('.xlsx') || name.endsWith('.xlsm')) { await loadExcelJS(); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer()); sheets = wb.worksheets.map(ws => ({ name: ws.name, ws, rows: null })); }
+  else throw new Error('Formato non supportato: carica un file Excel (.xlsx) o CSV. Un vecchio .xls va prima salvato come .xlsx.');
+  if (!sheets.length) throw new Error('Il file non contiene fogli.');
+  rel.ext = { name: file.name, sheets, sheet: 0, hdr: 0, col: { cod: -1, prz: -1, desc: -1 }, relId: rel.extFor };
+  relExtAuto(); rel.cmp = null; rel.err = ''; relRender();
+}
+function relExtHtml() {
+  const e = rel.ext; if (!e) return '';
+  const rows = impRows(e.sheets[e.sheet]), h = rows[e.hdr] || [], w = Math.max(h.length, 1), x = rel.list.find(v => v.id === e.relId), r1 = rows[e.hdr + 1] || [];
+  const sel = (k, label, none) => `<label class="f"><span>${label}</span><select data-relext="col" data-c="${k}">${none ? '<option value="-1">— nessuna —</option>' : ''}${Array.from({ length: w }, (_, i) => `<option value="${i}" ${e.col[k] === i ? 'selected' : ''}>${colLetter(i)}: ${esc(String(h[i] || '').split('\n')[0].slice(0, 32))}</option>`).join('')}</select></label>`;
+  return `<div class="box" style="margin:14px 0;padding:12px 14px"><b style="font-size:16px">Confronto con Excel</b> <span style="color:var(--muted)">release ${esc(x ? x.codice : '')} · file ${esc(e.name)}</span>
+    <div class="formgrid" style="margin-top:10px">
+      <label class="f"><span>Foglio</span><select data-relext="sheet">${e.sheets.map((s, i) => `<option value="${i}" ${e.sheet === i ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+      <label class="f"><span>Riga delle intestazioni</span><input type="text" data-relext="hdr" value="${e.hdr + 1}"></label><span></span>
+      ${sel('cod', 'Colonna del codice articolo *')}${sel('prz', 'Colonna del prezzo di vendita *')}${sel('desc', 'Colonna della descrizione (facoltativa)', true)}</div>
+    <div class="hint">Prima riga di dati: codice «${esc(String(r1[e.col.cod] ?? ''))}», prezzo «${esc(String(r1[e.col.prz] ?? ''))}». Il confronto mostra Release meno Excel: differenza positiva = la release costa di più.</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" data-relgo="extrun" ${rel.busy ? 'disabled' : ''}>Confronta</button><button class="btn" data-relgo="extcancel" ${rel.busy ? 'disabled' : ''}>Annulla</button></div></div>`;
+}
+async function relExtRun() {
+  const e = rel.ext; if (!e) return;
+  if (e.col.cod < 0 || e.col.prz < 0) { rel.err = 'Scegli la colonna del codice e quella del prezzo.'; return relRender(); }
+  rel.busy = true; rel.err = ''; relRender(); relSay('Confronto in corso…');
+  try {
+    const dn = await relData(e.relId), x = rel.list.find(v => v.id === e.relId), rows = impRows(e.sheets[e.sheet]), ex = [], seen = new Set();
+    for (let i = e.hdr + 1; i < rows.length; i++) {
+      const r = rows[i] || [], c = String(r[e.col.cod] ?? '').trim(); if (!c || seen.has(c)) continue; seen.add(c);
+      const p = relParseNum(r[e.col.prz]); ex.push({ c, d: e.col.desc >= 0 ? String(r[e.col.desc] ?? '').trim() : '', haP: p != null && p > 0, pv: p });
+    }
+    if (!ex.length) throw new Error('Nel foglio scelto non ho trovato righe con un codice.');
+    rel.cmp = { ve: 'Excel «' + e.name + '»', nu: 'release ' + x.codice, veD: null, nuD: x.data_entrata_in_vigore, asc: false, ext: true, lo: 'Excel', ln: 'Release', tN: 'Presenti solo nella release', tU: 'Presenti solo nell\'Excel', sN: 'Solo release', sU: 'Solo Excel', ...relDiff(ex, dn.art) };
+    rel.ext = null; rel.busy = false; relRender(); relSay('');
+  } catch (er) { rel.busy = false; relRender(); relSay('Errore: ' + (er.message || er), true); }
+}
 async function relCreate() {
   const numero = parseInt(rel.numero, 10), anno = parseInt(rel.anno, 10);
   if (!(numero > 0) || !(anno > 2000) || !rel.data) { rel.err = 'Compila numero, anno e data di entrata in vigore.'; return relRender(); }
   if (rel.list.some(x => x.anno === anno && x.numero === numero)) { rel.err = `La release ${numero}-${anno} esiste già.`; return relRender(); }
-  const okk = await ask({ title: 'Creare la release ' + numero + '-' + anno + '?', text: 'Verranno fotografati i prezzi di vendita attuali di tutti gli articoli non obsoleti. In vigore dal ' + dIT(rel.data, '/') + '.', ok: 'Crea release' });
+  const okk = await ask({ title: 'Creare la release ' + numero + '-' + anno + '?', text: 'Verranno fotografati i prezzi di vendita attuali di tutti gli articoli non obsoleti e già codificati (gli articoli non codificati restano esclusi). In vigore dal ' + dIT(rel.data, '/') + '.', ok: 'Crea release' });
   if (!okk) return;
   rel.busy = true; rel.err = ''; rel.form = false; relRender();
   try {
     relSay('Leggo gli articoli…');
-    const arts = await fetchAll(() => sb.from('v_articoli').select(RELCOLS).eq('obsoleto', false).order('codice'));
+    const arts = await fetchAll(() => sb.from('v_articoli').select(RELCOLS).eq('obsoleto', false).eq('non_codificato', false).order('codice'));
     const ls = await fetchAll(() => sb.from('articoli_sistemi').select('articolo_id,sistema_id').order('articolo_id').order('sistema_id'));
     const ss = await sb.from('sistemi').select('id,nome,gruppo'); if (ss.error) throw ss.error;
     const nm = {}; ss.data.filter(s => s.gruppo === 'sottofamiglia').forEach(s => { nm[s.id] = s.nome; });
@@ -1873,10 +2071,11 @@ async function relData(id) {
   const x = rel.list.find(v => v.id === id);
   const righe = await fetchAll(() => sb.from('release_righe').select('codice,dati').eq('release_id', id).order('id'));
   const art = righe.map(r => ({ c: r.codice, ...r.dati }));
-  art.forEach(a => { a.pv = relNum(a.pv); a.lm = relNum(a.lm); a.uc = relNum(a.uc); a.lb = relNum(a.lb); a.um = String(a.um || 'pz').toLowerCase(); a.nt = (a.nt == null || String(a.nt).trim() === '0') ? '' : String(a.nt).trim(); a.padre = a.p || a.c; a.figlio = a.c !== a.padre ? a.c : null; a.haP = a.pv != null && a.pv > 0; a.guarn = /guarniz/i.test(a.fam || ''); a.sag = /sagomat/i.test(a.fam || ''); });
+  art.forEach(a => { a.fam = relFamExp(a.fam); a.pv = relNum(a.pv); a.lm = relNum(a.lm); a.uc = relNum(a.uc); a.lb = relNum(a.lb); a.um = String(a.um || 'pz').toLowerCase(); a.nt = (a.nt == null || String(a.nt).trim() === '0') ? '' : String(a.nt).trim(); a.padre = a.p || a.c; a.figlio = a.c !== a.padre ? a.c : null; a.haP = a.pv != null && a.pv > 0; a.guarn = /guarniz/i.test(a.fam || ''); a.sag = /sagomat/i.test(a.fam || ''); });
   art.sort((p, q) => p.c < q.c ? -1 : p.c > q.c ? 1 : 0);
   return { r: x, art };
 }
+const relFamExp = (f) => ({ legni: 'Sagomati in legno', utensili: 'Attrezzature', generici: 'Accessori', kit: 'Accessori' })[String(f || '').trim().toLowerCase()] || f;
 const relIsBar = (a) => a.um === 'mt' && /verghe|barre?\b|\bmt\.? ?\d/i.test(a.d || '');
 const relBlue = 'FF9DC3E6';
 async function relXlsx(wb, name) { const buf = await wb.xlsx.writeBuffer(); relFile(buf, name); }
@@ -1921,7 +2120,7 @@ async function relPRF(D) {
     if (a.um === 'mt') {
       item = a.guarn ? 'GASKET (METERS)' : 'ACCESSORIES (METERS)';
       if (a.sag || relIsBar(a)) { bars = '*'; bl = a.lb || lm; }
-      if (relIsBar(a) && !a.sag) { if (/^EG-/.test(a.c) && a.haP) { price = r2(a.pv * lm); colr = 'verde'; } else pu = 1; }
+      if (relIsBar(a) && !a.sag) { if (PRF_VERDI.has(a.c) && a.haP) { price = r2(a.pv * lm); colr = 'verde'; } else pu = 1; }
     } else {
       item = a.guarn && !kit.test(a.d || '') ? 'GASKET (PIECES)' : 'ACCESSORIES (PIECES)';
       if (a.um === 'cf' && a.uc) { pu = 1; price = a.haP ? r2(a.pv / a.uc) : null; colr = 'arancio'; }
@@ -1930,11 +2129,12 @@ async function relPRF(D) {
     const row = ws.addRow([a.padre, a.figlio, a.d, item, a.hw || null, 'ACCESSORIES', pu, a.col || 'GREZZO', a.haP ? price : '', bars, bl, a.haP ? null : 'Articolo a richiesta']);
     if (colr) paint(row, colr);
   });
+  ws.eachRow((row, n) => { if (n > 1) row.getCell(9).numFmt = '0.00'; });
   const lg = wb.addWorksheet('Legenda');
   [['giallo', 'FFFFFF00', 'Articoli venduti nel ns. listino con prezzo a barra ma nel listino di Logikal va il prezzo al metro'], ['verde', 'FF92D050', 'Articoli venduti nel ns. listino con prezzo a metro ma nel listino di Logikal va il prezzo alla barra'], ['arancio', 'FFFFC000', 'Articoli venduti nel ns. listino con prezzo a confezione ma nel listino di Logikal va il prezzo a singolo pezzo'], ['azzurro', relBlue, 'Articoli presenti solo nel listino di Logikal (persiana di Eku Sistemi) senza prezzo']].forEach((x, i) => { const r = lg.getRow(3 + i * 3); r.getCell(3).value = x[0]; r.getCell(3).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: x[1] } }; r.getCell(5).value = x[2]; });
   lg.getRow(15).getCell(3).value = 'Codici non presenti nel listino orgadata:'; [...PRF_ESCLUSI].forEach((c, i) => { lg.getRow(16 + i).getCell(3).value = c; });
   lg.getColumn(3).width = 26; lg.getColumn(5).width = 100;
-  await relXlsx(wb, dIT(D.r.data_entrata_in_vigore, '-').split('-').reverse().join('') + 'PRF_Acc_rev.01.xlsx');
+  await relXlsx(wb, dIT(D.r.data_entrata_in_vigore, '-').split('-').reverse().join('') + 'PRF_Acc.xlsx');
 }
 function relSerie(D) {
   const s = new Set(); D.art.forEach(a => (a.s || []).forEach(n => s.add(n)));
@@ -1950,7 +2150,7 @@ async function relCliXlsx(D) {
   ws.getCell('B2').value = 'Valido a partire dal ' + dIT(D.r.data_entrata_in_vigore, '/'); ws.getCell('B2').font = { italic: true };
   ws.getRow(1).height = 45; ws.getRow(2).height = 22; ws.addImage(wb.addImage({ base64: LOGHI_B64, extension: 'jpeg' }), { tl: { col: 0.04, row: 0.08 }, ext: { width: 119, height: 52 }, editAs: 'oneCell' }); ws.getCell('B1').alignment = { indent: 1, vertical: 'middle' }; ws.getCell('B2').alignment = { indent: 1, vertical: 'middle' };
   const hdr3 = ['Materiale\ndi base\n(guarnizioni e tappi)', 'Prezzo\nunitario\n(€/cad)', 'U.M.', 'Lotto minimo vendita\n(Q.tà)', 'Unità per confezione\n(Q.tà)'];
-  hdr3.forEach((t, i) => { ws.getCell(3, 5 + i).value = t; });
+  hdr3.forEach((t, i) => { ws.getCell(4, 5 + i).value = t; });
   ws.getCell(3, 10).value = 'Sotto-famiglia di prodotto'; if (nS > 1) ws.mergeCells(3, 10, 3, 9 + nS);
   const h4 = ['Codice\narticolo', 'Descrizione\narticolo', 'Finitura', 'Famiglia\narticolo']; h4.forEach((t, i) => { ws.getCell(4, 1 + i).value = t; });
   S.forEach((n, i) => { const c = ws.getCell(4, 10 + i); c.value = n; c.alignment = { textRotation: 90, horizontal: 'center', vertical: 'bottom', wrapText: true }; });
@@ -1978,12 +2178,170 @@ async function relExport(kind, id) {
 }
 $('drawerBody').addEventListener('click', (e) => {
   if (!rel) return;
-  const g = e.target.closest('[data-relgo]'); if (g) { const a = g.dataset.relgo; if (a === 'new') { rel.form = true; rel.err = ''; relRender(); } else if (a === 'cancel') { rel.form = false; rel.err = ''; relRender(); } else if (a === 'create') relCreate(); return; }
+  const g = e.target.closest('[data-relgo]'); if (g) { const a = g.dataset.relgo; if (a === 'new') { rel.form = true; rel.err = ''; relRender(); } else if (a === 'cancel') { rel.form = false; rel.err = ''; relRender(); } else if (a === 'create') relCreate(); else if (a === 'cmpclose') { rel.cmp = null; relRender(); } else if (a === 'cmpsort') { e.preventDefault(); rel.cmp.asc = !rel.cmp.asc; relRender(); } else if (a === 'extpick') { rel.extFor = Number(g.dataset.id); document.getElementById('relExtFile').click(); } else if (a === 'extcancel') { rel.ext = null; relRender(); } else if (a === 'extrun') relExtRun(); else if (a === 'cmpxls') relCmpXlsx().catch(er => relSay('Errore: ' + (er.message || er), true)); return; }
   const x = e.target.closest('[data-relx]'); if (x) { relExport(x.dataset.relx, Number(x.dataset.id)); return; }
   const dl = e.target.closest('[data-reldel]'); if (dl) relDelete(Number(dl.dataset.reldel));
 });
 $('drawerBody').addEventListener('input', (e) => { if (rel && e.target.dataset && e.target.dataset.rel) rel[e.target.dataset.rel] = e.target.value; });
+$('drawerBody').addEventListener('change', async (e) => {
+  if (!rel) return; const t = e.target, d = t.dataset || {};
+  if (d.relcmp && t.value === '__xls__') { t.value = ''; rel.extFor = Number(d.relcmp); document.getElementById('relExtFile').click(); return; }
+  if (d.relcmp && t.value) return relCompare(Number(d.relcmp), Number(t.value));
+  if (t.id === 'relExtFile' && t.files && t.files[0]) { const f = t.files[0]; t.value = ''; try { await relExtLoad(f); } catch (er) { rel.err = er.message || String(er); relRender(); } return; }
+  if (d.relext && rel.ext) {
+    const x = rel.ext;
+    if (d.relext === 'sheet') { x.sheet = Number(t.value); relExtAuto(); relRender(); }
+    else if (d.relext === 'hdr') { x.hdr = Math.max(1, Math.floor(Number(t.value)) || 1) - 1; relExtCols(); relRender(); }
+    else if (d.relext === 'col') { x.col[d.c] = Number(t.value); relRender(); }
+  }
+});
 $('relBtn').addEventListener('click', openRelease);
+/* ---------- registro codici ---------- */
+const COD_FAM = [['EA', 'Accessori'], ['EG', 'Guarnizioni'], ['EU', 'Utensili'], ['EP', 'Attrezzature'], ['AG', 'Generici'], ['EK', 'Kit'], ['EL', 'Legni']];
+let cod = null;
+const codPre = (nome) => (COD_FAM.find(x => x[1].toLowerCase() === String(nome || '').trim().toLowerCase()) || [])[0] || '';
+async function wizProposeCode(fid) {
+  if (!wiz) return;
+  const f = lookups.famiglie.find(x => String(x.id) === String(fid)), p = codPre(f && f.nome), cur = String(wiz.d.codice || '').trim();
+  if (!p || wiz.reg || (cur && cur !== wiz.proposto)) return;
+  const r = await sb.rpc('prossimo_codice', { p_prefisso: p });
+  if (wiz && !r.error && r.data) { wiz.d.codice = r.data; wiz.proposto = r.data; renderWizard(); }
+}
+async function openCodici() {
+  cod = { rows: [], next: {}, q: '', fam: '', solo: true, form: null, err: '', busy: false, done: null };
+  closeSerie(); $('veil').classList.remove('hidden'); $('drawer').classList.remove('hidden'); codRender();
+  try { await ensureLookups(); } catch (e) { /* l'elenco fornitori serve solo ai suggerimenti */ }
+  await codLoad(); codRender();
+}
+async function codLoad() {
+  try {
+    cod.rows = await fetchAll(() => sb.from('v_registro_codici').select('*').order('codice'));
+    const r = await Promise.all(COD_FAM.map(x => sb.rpc('prossimo_codice', { p_prefisso: x[0] })));
+    COD_FAM.forEach((x, i) => { cod.next[x[0]] = r[i].data || '?'; });
+    cod.err = '';
+  } catch (e) { cod.err = 'Non riesco a leggere il registro: ' + (e.message || e); }
+}
+const codNz = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const COD_SERIE_EKU = { id: 'eku', nome: 'Serie Eku', colore: '#E3E5E8' };
+const COD_SERIE_ALIAS = { ekuperfektionhps: 'Perfektion', ekuperfektionslidehps: 'Perfektion Slide', al6005: 'Perfektion AL6005' };
+const COD_SERIE_DROP = ['eku62tt', 'eku66tt'];
+function codSerieMatch(str) {
+  const parts = String(str || '').split(/\s*;\s*/).flatMap(x => x.split(/\s*(?:-|,|\/)\s*(?=eku|tutt)/i)).map(x => x.trim()).filter(Boolean), found = [], rest = [];
+  const find = (n) => serieAll.find(x => codNz(x.nome) === codNz(n));
+  parts.forEach(p0 => {
+    let p = p0.replace(/-s$/i, '').replace(/\s+/g, ' ').trim();
+    const k = codNz(p);
+    if (k === 'serieeku' || k.startsWith('tuttoeku') || k === 'ekucameraeuropea') { found.push(COD_SERIE_EKU); const x = k.startsWith('tuttoeku') ? p.replace(/^tutto\s+eku\s*/i, '') : ''; if (x) rest.push(x); return; }
+    if (COD_SERIE_ALIAS[k]) p = COD_SERIE_ALIAS[k];
+    const cands = [p, p.replace(/^eku\s+(?=perfektion)/i, '')];
+    const m = p.match(/^(.*?)(\d+)\/(\d+)(.*)$/);
+    if (m) { const a = (m[1] + m[2] + m[4]).trim(), b = (m[1] + m[3] + m[4]).trim(); const fa = find(a), fb = find(b); if (fa || fb) { if (fa) found.push(fa); else if (!COD_SERIE_DROP.includes(codNz(a))) rest.push(a); if (fb) found.push(fb); else if (!COD_SERIE_DROP.includes(codNz(b))) rest.push(b); return; } }
+    let hit = null; for (const c of cands) { hit = find(c); if (hit) break; }
+    if (hit) found.push(hit); else if (!COD_SERIE_DROP.includes(codNz(p))) rest.push(p0);
+  });
+  return { found: found.filter((x, i) => found.indexOf(x) === i), rest };
+}
+function codSerieTags(str) {
+  const { found, rest } = codSerieMatch(str);
+  return found.map(x => tag(x)).join(' ') + (rest.length ? `${found.length ? ' ' : ''}<span class="who" title="Non è una serie del listino">${esc(rest.join(', '))}</span>` : '');
+}
+const COD_ACR = ['HPS', 'PFK', 'TT', 'AS', 'FV', 'RAL', 'PE', 'AL', 'LED', 'PVC', 'EPDM', 'DX', 'SX'];
+const COD_BRAND = ['Eku', 'Perfektion', 'Woodart', 'Kompact', 'Veranda', 'Logik', 'Pegaso', 'Electra', 'Siegenia', 'Nordall', 'Oemme', 'Giesse', 'Wood', 'Slide'];
+function codNota(v) {
+  const t = String(v || '').trim(); if (!t) return '';
+  const lett = t.replace(/[^A-Za-zÀ-ÿ]/g, ''), tutto = lett && lett === lett.toUpperCase();
+  const x = tutto ? t.replace(/([A-Za-z]{2}-\d{4}[A-Za-z]*)|([A-Za-zÀ-ÿ0-9]+)/g, (m, code, w) => {
+    if (code) return code.toUpperCase();
+    if (/\d/.test(w) && /[A-Za-z]/.test(w)) return w;
+    if (COD_ACR.includes(w)) return w;
+    const br = COD_BRAND.find(y => y.toLowerCase() === w.toLowerCase()); if (br) return br;
+    if (w.length === 1 && /[A-Za-z]/.test(w)) return /^[AEO]$/.test(w) ? w.toLowerCase() : w;
+    return w.toLowerCase();
+  }) : t;
+  return x.charAt(0).toUpperCase() + x.slice(1);
+}
+function codSerieStr(F) {
+  const nomi = [...F.serie].map(serieById).filter(Boolean).map(x => x.nome);
+  if (F.eku) nomi.push(COD_SERIE_EKU.nome);
+  return nomi.join('; ');
+}
+function codFormSerie(str) { const m = codSerieMatch(str); return { serie: new Set(m.found.filter(x => x !== COD_SERIE_EKU).map(x => x.id)), eku: m.found.includes(COD_SERIE_EKU), altre: m.rest.join('; ') }; }
+function codTableHtml() {
+  const c = cod, q = c.q.trim().toLowerCase(), MAX = 300;
+  const rows = c.rows.filter(r => (!c.fam || r.famiglia === c.fam) && !r.articolo_id && (!q || [r.codice, r.descrizione, r.fornitore, r.codice_fornitore, r.serie, r.note].some(v => String(v || '').toLowerCase().includes(q))));
+  if (!rows.length) return '<p class="hint">Nessun codice trovato.</p>';
+  return `<div class="impscroll" style="max-height:42vh;overflow-x:hidden"><table class="imptbl codtbl"><colgroup><col style="width:84px"><col><col style="width:13%"><col style="width:15%"><col style="width:17%"><col style="width:108px"></colgroup><thead><tr><th>Codice</th><th>Descrizione</th><th>Fornitore</th><th>Serie</th><th>Note</th><th></th></tr></thead><tbody>${rows.slice(0, MAX).map(r => `<tr${isAdmin && !r.articolo_id ? ` class="codrow${r.non_usare ? ' codno' : ''}" data-cod="edit" data-code="${esc(r.codice)}" title="Clicca per modificare"` : (r.non_usare ? ' class="codno"' : '')}><td><b>${esc(r.codice)}</b>${r.data_inserimento ? `<div class="who" style="font-size:11px" title="Mese e anno in cui il codice è stato assegnato">${fmtMA(r.data_inserimento)}</div>` : ''}</td><td>${esc(codNota(r.descrizione))}</td><td>${esc(r.fornitore)}</td><td>${codSerieTags(r.serie)}</td><td>${esc(codNota(r.note))}</td><td>${r.articolo_id ? '<span class="who">articolo creato</span>' : r.non_usare ? '<span class="nouse">Da non usare</span>' : (isAdmin ? `<button class="btn" data-cod="mk" data-code="${esc(r.codice)}">Crea articolo</button>` : '<span class="who">da creare</span>')}</td></tr>`).join('')}</tbody></table></div>${rows.length > MAX ? `<div class="hint">Mostro i primi ${MAX} su ${rows.length}: usa la ricerca per restringere.</div>` : `<div class="hint">${rows.length} codici ancora senza articolo a listino.${isAdmin ? ' Clicca su una riga per modificarla.' : ''}</div>`}`;
+}
+function codRender() {
+  const c = cod, F = c.form, oldSc = document.querySelector('#codTable .impscroll'), st = oldSc ? oldSc.scrollTop : 0;
+  const cards = COD_FAM.map(([p, n]) => { const da = c.rows.filter(r => r.famiglia === n && !r.articolo_id && !r.non_usare).length; return `<div class="codcard"><b>${n}</b> <span class="who">${p}-</span><div style="font-size:18px;font-weight:700;margin:4px 0">${esc(c.next[p] || '…')}</div><div class="hint" style="margin:0 0 8px">primo codice libero · ${da} assegnati senza articolo</div>${isAdmin ? `<button class="btn primary" data-cod="new" data-p="${p}" ${c.busy ? 'disabled' : ''}>Crea codice</button>` : ''}</div>`; }).join('');
+  const fi = (lab, k, cls = '', list = '') => `<label class="f ${cls}"><span>${lab}</span><input type="text" data-cf="${k}" value="${esc(F[k] || '')}" ${list ? `list="${list}"` : ''}></label>`;
+  const form = F ? `<div class="box" id="codForm" style="margin:10px 0;padding:12px 14px"><b>${F.edit ? 'Modifica codice ' + esc(F.edit) : 'Nuovo codice ' + esc(F.fam) + ' (' + esc(c.next[F.p] || '') + ')'}</b>
+    <datalist id="codFor">${(lookups ? lookups.fornitori : []).map(x => `<option value="${esc(x.nome)}">`).join('')}</datalist><datalist id="codSer">${serieAll.map(x => `<option value="${esc(x.nome)}">`).join('')}</datalist>
+    <div class="formgrid" style="margin-top:8px">${fi('Descrizione *', 'descrizione', 'wide')}${fi('Descrizione inglese<button type="button" class="btn trbtn" data-cftr="1" title="Traduce in automatico la descrizione italiana">Traduci dall\'italiano</button>', 'descrizione_en', 'wide')}${fi('Fornitore', 'fornitore', '', 'codFor')}${fi('Codice articolo fornitore', 'codice_fornitore')}${fi('Note (solo nel registro)', 'note')}</div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600;color:inherit"><input type="checkbox" data-cfck="non_usare" ${F.non_usare ? 'checked' : ''} style="width:auto;height:auto;margin:0"> Codice da non usare (non si può creare l'articolo)</label>
+    <div class="mini" style="margin-top:10px">Serie di appartenenza</div><div class="codserie">${serieAll.map(x => tag(x, 'pick' + (F.serie.has(x.id) ? ' sel' : ''))).join('')}${tag(COD_SERIE_EKU, 'pick' + (F.eku ? ' sel' : ''))}</div>
+    <div class="err" style="margin:8px 0 0;min-height:18px">${esc(c.err)}</div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn primary" data-cod="save" ${c.busy ? 'disabled' : ''}>${F.edit ? 'Salva modifiche' : 'Crea codice'}</button><button class="btn" data-cod="cancel" ${c.busy ? 'disabled' : ''}>Annulla</button></div></div>` : '';
+  const done = c.done ? `<div class="warnbox" style="background:#e3f4e8;border-color:#7cc592;color:#1b5e32">Codice <b>${esc(c.done)}</b> creato e registrato. <button class="btn" data-cod="mk" data-code="${esc(c.done)}">Crea articolo con questo codice</button> <button class="btn" data-cod="closedone">Chiudi</button></div>` : '';
+  $('drawerBody').innerHTML = `<div class="mhead"><div class="tt"><h2>Codici</h2><div class="sub">Registro dei codici nuovi: crea il codice, poi l'articolo</div></div><button class="btn" id="closeDrawer" type="button">✕</button></div>
+    <div class="mbody">${!F && c.err ? `<div style="color:#c0392b;margin:6px 0">${esc(c.err)}</div>` : ''}${done}<div class="codcards">${cards}</div>${form}
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><input type="text" id="codQ" placeholder="Cerca per codice, descrizione, fornitore, serie…" value="${esc(c.q)}" style="flex:1 1 260px;width:auto;min-width:200px">
+        <select id="codFam" style="width:auto;flex:0 0 auto"><option value="">Tutte le famiglie</option>${COD_FAM.map(x => `<option ${c.fam === x[1] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select>
+</div>
+      <div id="codTable">${codTableHtml()}</div></div>`;
+  const sc = document.querySelector('#codTable .impscroll'); if (sc) sc.scrollTop = st;
+  if (!c.form && c.last) { const row = [...document.querySelectorAll('#codTable tr[data-code]')].find(x => x.dataset.code === c.last); c.last = null; if (row) { row.scrollIntoView({ block: 'center' }); } }
+}
+async function codSave() {
+  const c = cod, F = c.form; if (!F) return;
+  if (!String(F.descrizione || '').trim()) { c.err = 'Scrivi la descrizione.'; return codRender(); }
+  if (F.edit) {
+    c.busy = true; c.err = ''; codRender();
+    const u = await sb.from('registro_codici').update({ descrizione: codNota(F.descrizione), descrizione_en: codNota(F.descrizione_en), fornitore: F.fornitore || '', codice_fornitore: F.codice_fornitore || '', serie: codSerieStr(F), note: codNota(F.note), non_usare: !!F.non_usare }).eq('codice', F.edit).select();
+    c.busy = false;
+    if (u.error || !(u.data && u.data.length)) { c.err = 'Non sono riuscito a salvare: ' + (u.error ? u.error.message : 'nessuna riga modificata (serve l\'accesso da amministratore)'); return codRender(); }
+    c.form = null; await codLoad(); return codRender();
+  }
+  c.busy = true; c.err = ''; codRender();
+  const r = await sb.rpc('riserva_codice', { p_prefisso: F.p, p_descrizione: codNota(F.descrizione), p_descrizione_en: codNota(F.descrizione_en), p_fornitore: F.fornitore || '', p_codice_fornitore: F.codice_fornitore || '', p_serie: codSerieStr(F), p_note: codNota(F.note) });
+  c.busy = false;
+  if (r.error) { c.err = 'Errore: ' + r.error.message; return codRender(); }
+  if (F.non_usare && r.data) await sb.from('registro_codici').update({ non_usare: true }).eq('codice', r.data);
+  c.form = null; c.done = r.data; await codLoad(); codRender();
+}
+$('drawerBody').addEventListener('click', (e) => {
+  if (!cod) return;
+  const tg = e.target.closest('.codserie .tag.pick');
+  if (tg && cod.form) { if (tg.dataset.sid === 'eku') cod.form.eku = !cod.form.eku; else { const id = Number(tg.dataset.sid); cod.form.serie.has(id) ? cod.form.serie.delete(id) : cod.form.serie.add(id); } tg.classList.toggle('sel'); return; }
+  const tr = e.target.closest('[data-cftr]');
+  if (tr && cod.form) { runTrad(tr, () => cod.form.descrizione, (t) => { cod.form.descrizione_en = t; const i = $('drawerBody').querySelector('[data-cf="descrizione_en"]'); if (i) i.value = t; }); return; }
+  const b = e.target.closest('[data-cod]'); if (!b) return;
+  const a = b.dataset.cod;
+  if (a === 'new') { const p = b.dataset.p; cod.form = { p, fam: COD_FAM.find(x => x[0] === p)[1], descrizione: '', descrizione_en: '', fornitore: '', codice_fornitore: '', serie: new Set(), eku: false, altre: '', note: '', non_usare: false }; cod.done = null; cod.err = ''; codRender(); }
+  else if (a === 'edit') { const row = cod.rows.find(r => r.codice === b.dataset.code); if (row) { cod.last = row.codice; cod.form = { edit: row.codice, p: '', fam: row.famiglia, descrizione: codNota(row.descrizione), descrizione_en: codNota(row.descrizione_en), fornitore: row.fornitore || '', codice_fornitore: row.codice_fornitore || '', ...codFormSerie(row.serie), note: codNota(row.note), non_usare: !!row.non_usare }; { const F0 = cod.form, extra = codNota(F0.altre); if (extra && !String(F0.note).toLowerCase().includes(extra.toLowerCase())) F0.note = F0.note ? F0.note + '; ' + extra : extra; } cod.done = null; cod.err = ''; codRender(); const el = $('codForm'); if (el) el.scrollIntoView({ block: 'nearest' }); } }
+  else if (a === 'cancel') { cod.form = null; cod.err = ''; codRender(); }
+  else if (a === 'save') codSave();
+  else if (a === 'closedone') { cod.done = null; codRender(); }
+  else if (a === 'mk') { const row = cod.rows.find(r => r.codice === b.dataset.code); if (row && !row.non_usare) { cod = null; startWizard(null, row); } }
+});
+$('drawerBody').addEventListener('input', (e) => {
+  if (!cod) return; const t = e.target, k = t.dataset && t.dataset.cf;
+  if (k && cod.form) cod.form[k] = t.value;
+  else if (t.id === 'codQ') { cod.q = t.value; $('codTable').innerHTML = codTableHtml(); }
+});
+$('drawerBody').addEventListener('change', (e) => {
+  if (!cod) return; const t = e.target;
+  if (t.dataset && t.dataset.cfck && cod.form) { cod.form[t.dataset.cfck] = t.checked; return; }
+  if (t.id === 'codFam') { cod.fam = t.value; $('codTable').innerHTML = codTableHtml(); }
+});
+$('drawerBody').addEventListener('focusout', (e) => {
+  if (!cod || !cod.form || !e.target.matches || !e.target.matches('[data-cf="descrizione"]')) return;
+  const F = cod.form; if (F.descrizione_en.trim() || !F.descrizione.trim()) return;
+  traduciIT(F.descrizione).then((t) => { if (cod && cod.form === F && !F.descrizione_en.trim()) { F.descrizione_en = t; const i = $('drawerBody').querySelector('[data-cf="descrizione_en"]'); if (i) i.value = t; } }).catch(() => {});
+});
+$('codBtn').addEventListener('click', openCodici);
+
 
 $('bulkImg').addEventListener('click', openBulk);
 $('drawer').addEventListener('click', (e) => {
@@ -2000,7 +2358,8 @@ async function closeDrawer() {
   if (bulk && bulk.busy) return;
   if (imp && imp.busy) return;
   if (rel && rel.busy) return;
-  wiz = null; bulk = null; imp = null; rel = null; $('veil').classList.add('hidden'); $('drawer').classList.add('hidden');
+  if (cod && cod.busy) return;
+  wiz = null; bulk = null; imp = null; rel = null; cod = null; $('veil').classList.add('hidden'); $('drawer').classList.add('hidden');
 }
 $('drawer').addEventListener('click', (e) => {
   if (e.target.closest('#closeDrawer')) closeDrawer();
@@ -2008,7 +2367,7 @@ $('drawer').addEventListener('click', (e) => {
   const ed = e.target.closest('[data-edit]'); if (ed) startEdit(ed.dataset.edit);
   if (e.target.closest('[data-dup]')) startWizard(curArt);
   if (e.target.closest('[data-del]')) deleteArticle();
-  const sv = e.target.closest('[data-save]'); if (sv) saveSection(sv.dataset.save);
+  const sv = e.target.closest('[data-save]'); if (sv) { const rc = $('chkRichiesta'); if (sv.dataset.save === 'acq' && rc && rc.checked) setPrezzoRichiesta(); else saveSection(sv.dataset.save); }
   if (e.target.closest('[data-cancel]')) { editing = null; renderModal(); }
   const im = e.target.closest('[data-img]'); if (im) { im.dataset.img === 'pick' ? $('imgFile').click() : removeImage(); }
 });
@@ -2024,5 +2383,6 @@ document.addEventListener('keydown', (e) => {
 
 start().then(() => { if (hashType === 'invite') askNewPassword(true); else if (hashType === 'recovery') askNewPassword(false); });
 </script>
+<div id="verTag" style="position:fixed;right:10px;bottom:6px;font-size:11px;color:#9aa1a9;pointer-events:none;z-index:5">Versione 22/12/2026 16:16</div>
 </body>
 </html>
